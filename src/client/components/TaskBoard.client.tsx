@@ -592,6 +592,19 @@ export default function TaskBoard({title, initialColumns, graphqlEndpoint, curre
         return () => clearTimeout(handle);
     }, [searchInput]);
 
+    // Never in the way of the list: a count that fails to load leaves the buttons as they were.
+    const loadScopeCounts = useCallback(() => {
+        callGraphQL<TaskScopeCountsResult>(graphqlEndpoint, TASK_SCOPE_COUNTS_QUERY, {})
+            .then(setScopeCounts)
+            .catch(() => undefined);
+    }, [graphqlEndpoint]);
+
+    // The board's first rows come with the page, so nothing above runs on mount: the counts are
+    // asked for here, or the buttons would stay bare until the first change.
+    useEffect(() => {
+        loadScopeCounts();
+    }, [loadScopeCounts]);
+
     const loadBoard = useCallback(async () => {
         setLoading(true);
         setError(null);
@@ -624,17 +637,14 @@ export default function TaskBoard({title, initialColumns, graphqlEndpoint, curre
                 setColumns(data);
             }
 
-            // After the list itself and never in its way: every change that reloads the list can move a
-            // task between lists, and a count that fails to load leaves the buttons as they were.
-            callGraphQL<TaskScopeCountsResult>(graphqlEndpoint, TASK_SCOPE_COUNTS_QUERY, {})
-                .then(setScopeCounts)
-                .catch(() => undefined);
+            // After the list itself: every change that reloads the list can move a task between lists.
+            loadScopeCounts();
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Unable to load tasks.');
         } finally {
             setLoading(false);
         }
-    }, [graphqlEndpoint, viewMode, limits, listPageSize, listPage, search, sortBy, sortOrder, scope]);
+    }, [graphqlEndpoint, viewMode, limits, listPageSize, listPage, search, sortBy, sortOrder, scope, loadScopeCounts]);
 
     // Every input to the query is already in loadBoard's dependency list, so "re-fetch when
     // something changed" is exactly "re-fetch when loadBoard changed" -- there is no second list
