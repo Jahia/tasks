@@ -19,6 +19,7 @@ import {
     isTaskViewMode,
     TASK_BOARD_QUERY,
     TASK_LIST_QUERY,
+    TASK_SCOPE_COUNTS_QUERY,
     TASK_SCOPES,
     VIEW_MODE_STORAGE_KEY,
     columnFirstsFrom,
@@ -33,6 +34,7 @@ import type {
     TaskBoardQueryResult,
     TaskListQueryResult,
     TaskScope,
+    TaskScopeCountsResult,
     TaskViewMode
 } from './taskBoard.shared';
 import {announceCreatedListViewed, announceTaskClosed} from '../lib/closedTaskAlerts';
@@ -541,6 +543,8 @@ export default function TaskBoard({title, initialColumns, graphqlEndpoint, curre
     // Which of the three lists is showing (see TASK_SCOPES). Single-select: they are alternative
     // answers to "which tasks", not filters that stack.
     const [scope, setScope] = useState<TaskScope>(DEFAULT_SCOPE);
+    // The open tasks of each list, shown on its button. Null until the first answer.
+    const [scopeCounts, setScopeCounts] = useState<TaskScopeCountsResult | null>(null);
     // Board or list. Read from the viewer's last choice on first render rather than in an effect,
     // so the remembered view is the first thing painted instead of the board appearing and being
     // replaced. A lazy initializer, so the storage read happens once and not on every render.
@@ -619,6 +623,12 @@ export default function TaskBoard({title, initialColumns, graphqlEndpoint, curre
                 });
                 setColumns(data);
             }
+
+            // After the list itself and never in its way: every change that reloads the list can move a
+            // task between lists, and a count that fails to load leaves the buttons as they were.
+            callGraphQL<TaskScopeCountsResult>(graphqlEndpoint, TASK_SCOPE_COUNTS_QUERY, {})
+                .then(setScopeCounts)
+                .catch(() => undefined);
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Unable to load tasks.');
         } finally {
@@ -866,6 +876,11 @@ export default function TaskBoard({title, initialColumns, graphqlEndpoint, curre
                                         onClick={() => changeScope(option.value)}
                                     >
                                         {option.label}
+                                        {scopeCounts && (
+                                            <span className="task-board__scope-count" data-sel-role={`scope-count-${option.value}`}>
+                                                {scopeCounts[option.value].pageInfo.totalCount}
+                                            </span>
+                                        )}
                                     </button>
                                 ))}
                             </div>

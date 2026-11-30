@@ -59,6 +59,19 @@
     color: var(--color-light);
 }
 
+/* How many open tasks the list holds, so a list that is not showing can still say it has some. */
+.task-board__scope-count {
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 8px;
+    background-color: rgba(0, 0, 0, 0.08);
+    font-weight: 600;
+}
+
+.task-board__scope--selected .task-board__scope-count {
+    background-color: rgba(255, 255, 255, 0.25);
+}
+
 /* Header's toolbar slot is a single row, so these wrap rather than overflow it when the window
    is narrow and the sort control is showing. */
 .task-board__toolbar-controls {
