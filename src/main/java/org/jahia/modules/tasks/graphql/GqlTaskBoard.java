@@ -429,13 +429,14 @@ public class GqlTaskBoard {
         int cap = (limit == null || limit < 1) ? ids.size() : limit;
         try {
             JCRSessionWrapper session = node.getSession();
+            Locale requestLocale = requestLocale();
             List<GqlTaskTarget> items = new ArrayList<>();
             for (String id : ids) {
                 if (items.size() >= cap) {
                     break;
                 }
                 try {
-                    items.add(new GqlTaskTarget((JCRNodeWrapper) session.getNodeByIdentifier(id)));
+                    items.add(new GqlTaskTarget((JCRNodeWrapper) session.getNodeByIdentifier(id), requestLocale));
                 } catch (ItemNotFoundException | PathNotFoundException e) {
                     // Deleted since the request was raised, or not this viewer's to read. The
                     // request still stands, and the count above still reports it.

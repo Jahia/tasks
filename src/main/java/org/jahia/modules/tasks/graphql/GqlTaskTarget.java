@@ -9,6 +9,7 @@ import org.jahia.services.content.JCRSessionFactory;
 import org.jahia.utils.i18n.JahiaLocaleContextHolder;
 
 import javax.jcr.RepositoryException;
+import java.util.Locale;
 
 /**
  * One piece of content a task is about, named the way a reader recognises it.
@@ -31,8 +32,17 @@ public class GqlTaskTarget {
 
     private final JCRNodeWrapper node;
     private final JCRNodeWrapper containingPage;
+    private final Locale previewLocale;
 
     GqlTaskTarget(JCRNodeWrapper node) throws RepositoryException {
+        this(node, null);
+    }
+
+    /**
+     * @param previewLocale the language to preview the content in, the viewer's own when null
+     */
+    GqlTaskTarget(JCRNodeWrapper node, Locale previewLocale) throws RepositoryException {
+        this.previewLocale = previewLocale;
         this.node = node;
         this.containingPage = findAncestorPage(node);
     }
@@ -138,6 +148,9 @@ public class GqlTaskTarget {
      * {@code jmix:mainResource} declares, so a standalone item carrying that mixin previews as
      * itself rather than being reported as having nowhere to go.
      *
+     * <p>An item of a publication request previews in the language of the request: publishing is
+     * per language, and the reviewer has to see the language they are asked to publish.
+     *
      * <p>Re-resolved through a session carrying a locale, as {@code GqlTaskBoard#getTargetNode()}
      * has to: the session this type is built from is opened without one, and core's URL builder
      * then writes a literal "null" where the language segment belongs.
@@ -154,7 +167,7 @@ public class GqlTaskTarget {
             }
 
             JCRNodeWrapper localized = (JCRNodeWrapper) JCRSessionFactory.getInstance()
-                    .getCurrentUserSession(Constants.EDIT_WORKSPACE, JahiaLocaleContextHolder.getLocale())
+                    .getCurrentUserSession(Constants.EDIT_WORKSPACE, previewLocale != null ? previewLocale : JahiaLocaleContextHolder.getLocale())
                     .getNodeByIdentifier(renderable.getIdentifier());
             return localized.getUrl();
         } catch (RepositoryException e) {
