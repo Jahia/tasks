@@ -102,6 +102,22 @@ export const BOARD_COLUMNS: BoardColumn[] = [
     {key: 'closed', label: CLOSED_STATE_LABEL, states: [CLOSED_STATE], entryState: CLOSED_STATE}
 ];
 
+// A task still waiting for something: every state the board lists outside its Closed column.
+const OPEN_STATES = BOARD_COLUMNS.filter(column => column.key !== 'closed').flatMap(column => column.states);
+
+/**
+ * How many open tasks each list holds, whichever one is showing: a list nobody has opened cannot
+ * say it has something in it otherwise, and workflow tasks arrive in one that is not the default.
+ * Not narrowed by the search, which belongs to the list on screen.
+ */
+export const TASK_SCOPE_COUNTS_QUERY = /* GraphQL */ `
+    query TaskScopeCounts {
+        ${TASK_SCOPES.map(scope => `${scope.value}: taskBoard(first: 1, scope: ${JSON.stringify(scope.value)}, filterState: ${JSON.stringify(OPEN_STATES)}) { pageInfo { totalCount } }`).join(' ')}
+    }
+`;
+
+export type TaskScopeCountsResult = Record<TaskScope, {pageInfo: {totalCount: number}}>;
+
 /** Which column a task is currently sitting in, or null for a state the board does not list. */
 export const columnKeyOf = (state: string | null): ColumnKey | null =>
     BOARD_COLUMNS.find(column => column.states.includes(state ?? ''))?.key ?? null;
