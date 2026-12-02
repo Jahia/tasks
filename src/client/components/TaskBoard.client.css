@@ -553,3 +553,29 @@
     color: var(--color-gray_dark);
     cursor: pointer;
 }
+
+/* The kind of task, before its title: publication requests in the accent colour so they stand out,
+   the other kinds quiet. */
+.task-kind__wrapper {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+}
+
+.task-kind--publication {
+    color: var(--color-accent, #00a0e3);
+}
+
+.task-kind--workflow,
+.task-kind--task {
+    color: var(--color-gray, #7a7f88);
+}
+
+.task-list__title-line {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-nano);
+    min-width: 0;
+    max-width: 100%;
+}
+

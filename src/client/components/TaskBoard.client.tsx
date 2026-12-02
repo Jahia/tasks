@@ -49,7 +49,8 @@ import {
     formatDueDate,
     STATE_CHIP_COLOR,
     stateLabel,
-    TaskActions
+    TaskActions,
+    TaskKindIcon
 } from './taskPresentation.client';
 import TaskListTable from './TaskListTable.client';
 import TaskDetailModal, {taskItemCount, taskItemsSummary} from './TaskDetailModal.client';
@@ -199,6 +200,7 @@ function TaskCard({task, currentUserKey, canReviewAll, isBusy, canDrag, scope, g
                 ].join(' · ')}
             </Typography>
             <div className="task-board__card-header">
+                <TaskKindIcon task={task}/>
                 <Typography component="span" weight="semiBold" variant="body" className="task-board__title">
                     {task.title ?? 'Untitled task'}
                 </Typography>

@@ -7,7 +7,7 @@
  * board, is what lets the board import the list without the two importing each other.
  */
 
-import {Button, Typography} from '@jahia/moonstone';
+import {Button, CloudUpload, Task, Typography, Workflow} from '@jahia/moonstone';
 import {
     ASSIGN_TASK_TO_ME_MUTATION,
     CLOSED_STATE,
@@ -21,6 +21,42 @@ import {
 import type {TaskBoardNode, TaskScope, TaskTarget} from './taskBoard.shared';
 import {capitalize, UPDATE_TASK_STATE_MUTATION} from './task.shared';
 import './TaskBoard.client.css';
+
+type TaskKind = 'publication' | 'workflow' | 'task';
+
+/**
+ * What kind of work a task is: a publication request (a workflow task with content to publish),
+ * another workflow task, or a plain task somebody raised by hand.
+ */
+export function taskKind(task: TaskBoardNode): TaskKind {
+    if (task.taskType !== 'jnt:workflowTask') {
+        return 'task';
+    }
+
+    return task.requestItemCount === null || task.requestItemCount === undefined ? 'workflow' : 'publication';
+}
+
+const TASK_KIND_LABEL: Record<TaskKind, string> = {
+    publication: 'Publication request',
+    workflow: 'Workflow task',
+    task: 'Task'
+};
+
+/**
+ * The icon before a task's title, so a publication request stands out from the rest. CloudUpload
+ * is the icon of jContent's Publish actions, which editors already read as "publish".
+ */
+export function TaskKindIcon({task}: Readonly<{task: TaskBoardNode}>) {
+    const kind = taskKind(task);
+    const props = {size: 'small' as const, className: `task-kind task-kind--${kind}`, 'aria-label': TASK_KIND_LABEL[kind], role: 'img'};
+    return (
+        <span className="task-kind__wrapper" title={TASK_KIND_LABEL[kind]} data-sel-task-kind={kind}>
+            {kind === 'publication' && <CloudUpload {...props}/>}
+            {kind === 'workflow' && <Workflow {...props}/>}
+            {kind === 'task' && <Task {...props}/>}
+        </span>
+    );
+}
 
 export type ChipColor = 'default' | 'accent' | 'success' | 'warning' | 'danger' | 'reassuring' | 'light';
 
