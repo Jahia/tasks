@@ -63,6 +63,15 @@ export function isReviewable(item: TaskTarget): boolean {
     return !STRUCTURAL_TYPES.has(item.nodeType) && !item.path.includes('/j:translation_');
 }
 
+// Content with no title is named by its text -- a whole paragraph for a rich text -- so a name is
+// cut to this many characters, with the full text kept as the row's tooltip.
+const NAME_MAX_LENGTH = 30;
+
+export function shortName(name: string): string {
+    const flat = name.replace(/\s+/g, ' ').trim();
+    return flat.length > NAME_MAX_LENGTH ? `${flat.slice(0, NAME_MAX_LENGTH).trimEnd()}…` : flat;
+}
+
 type TreeRow = {
     item: TaskTarget;
     depth: number;
@@ -221,20 +230,27 @@ function TaskItemList({rows, isClosed, selectedUuid, onSelect, collapsed, onTogg
                                 <button
                                     type="button"
                                     className="task-detail__item-link"
+                                    title={target.displayName}
                                     aria-pressed={target.uuid === selectedUuid}
                                     data-sel-role="target-show-preview"
                                     onClick={() => onSelect(target)}
                                 >
                                     <Typography component="span" weight={depth === 0 ? 'semiBold' : 'default'} variant="body">
-                                        {target.displayName}
+                                        {shortName(target.displayName)}
                                     </Typography>
                                 </button>
                             ) : (
-                                <Typography component="span" weight={depth === 0 ? 'semiBold' : 'default'} variant="body" className="task-detail__item-label">
-                                    {target.displayName}
+                                <Typography
+                                    component="span"
+                                    weight={depth === 0 ? 'semiBold' : 'default'}
+                                    variant="body"
+                                    className="task-detail__item-title"
+                                    title={target.displayName}
+                                >
+                                    {shortName(target.displayName)}
                                 </Typography>
                             )}
-                            <Typography component="span" variant="caption" weight="light">
+                            <Typography component="span" variant="caption" weight="light" className="task-detail__item-type">
                                 {target.isPage ?
                                     `${target.typeName} · ${componentCount} ${componentCount === 1 ? 'component' : 'components'}` :
                                     target.typeName}
@@ -444,7 +460,7 @@ export default function TaskDetailModal({task, scope, currentUserKey, canReviewA
                     {count > 0 && (
                         <div className="task-detail__items-header">
                             <Typography component="p" variant="body" weight="semiBold">
-                                {hasRequest ? `In this request (${count})` : `Items (${count})`}
+                                {`${hasRequest ? 'In this request' : 'Items'} (${tree ? tree.length : count})`}
                             </Typography>
                             {foldable.length > 0 && !term && (
                                 <Button
