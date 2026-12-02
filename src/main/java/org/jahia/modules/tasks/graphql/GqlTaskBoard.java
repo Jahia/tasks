@@ -296,6 +296,34 @@ public class GqlTaskBoard {
     }
 
     @GraphQLField
+    @GraphQLDescription("Name of the workflow behind a jnt:workflowTask whose process is still live, e.g. "
+            + "\"One step publication\", in the viewer's language. Null otherwise.")
+    public String getWorkflowName() {
+        LiveWorkflow live = liveWorkflow();
+        return live.task == null || live.task.getWorkflowDefinition() == null ? null : live.task.getWorkflowDefinition().getDisplayName();
+    }
+
+    @GraphQLField
+    @GraphQLDescription("Who started the workflow behind a jnt:workflowTask whose process is still live, as a display "
+            + "name. Null otherwise.")
+    public String getWorkflowStartedBy() {
+        try {
+            Workflow workflow = liveWorkflow().workflow;
+            return workflow == null || workflow.getStartUser() == null ? null : resolveUserDisplayName(workflow.getStartUser());
+        } catch (RepositoryException e) {
+            return null;
+        }
+    }
+
+    @GraphQLField
+    @GraphQLDescription("When the workflow behind a jnt:workflowTask whose process is still live was started, as an "
+            + "ISO-8601 instant. Null otherwise.")
+    public String getWorkflowStartDate() {
+        Workflow workflow = liveWorkflow().workflow;
+        return workflow == null || workflow.getStartTime() == null ? null : workflow.getStartTime().toInstant().toString();
+    }
+
+    @GraphQLField
     @GraphQLDescription("One-line workflow summary for a jnt:workflowTask whose process is still live, e.g. "
             + "\"en - One step publication started by anne on 7/20/26 - 1 content items involved\". The leading "
             + "language is the one the publication was REQUESTED in (see requestLanguage), not the viewer's; it "

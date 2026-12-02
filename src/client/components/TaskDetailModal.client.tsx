@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useState} from 'react';
-import {Button, Chip, Edit, Input, Loader, Modal, ModalBody, ModalFooter, ModalHeader, Page, Typography, Visibility} from '@jahia/moonstone';
+import {Button, ChevronDown, ChevronRight, Chip, Edit, Input, Loader, Modal, ModalBody, ModalFooter, ModalHeader, Page, Typography, Visibility} from '@jahia/moonstone';
 import {callGraphQL} from '../lib/graphqlClient';
 import {CLOSED_STATE, TASK_REQUEST_ITEMS_QUERY} from './taskBoard.shared';
 import type {TaskBoardNode, TaskRequestItemsQueryResult, TaskScope, TaskTarget} from './taskBoard.shared';
@@ -51,7 +51,26 @@ export function taskItemsSummary(task: TaskBoardNode): string | null {
     return `${total} · ${[...byType].map(([type, n]) => `${n} ${type}`).join(', ')}`;
 }
 
-type TreeRow = {item: TaskTarget; depth: number};
+/**
+ * Nodes that are how Jahia stores content rather than content to review: translations and the lists
+ * and areas that hold components. Left out of the dialog's tree; what they hold moves up to the
+ * nearest item that is shown.
+ */
+const STRUCTURAL_TYPES = new Set(['jnt:translation', 'jnt:contentList', 'jnt:area', 'jnt:mainResourceDisplay']);
+
+export function isReviewable(item: TaskTarget): boolean {
+    return !STRUCTURAL_TYPES.has(item.nodeType) && !item.path.includes('/j:translation_');
+}
+
+type TreeRow = {
+    item: TaskTarget;
+    depth: number;
+    /** Paths of the rows above it in the tree, nearest last, so collapsing one hides it. */
+    ancestors: string[];
+    hasChildren: boolean;
+    /** For a page: the components directly on it, not counting those of its subpages. */
+    componentCount: number;
+};
 
 /**
  * The items in tree order: each one right after the item that contains it, indented one level.
@@ -79,14 +98,25 @@ export function asTree(items: TaskTarget[]): TreeRow[] {
         children.set(key, [...(children.get(key) ?? []), item]);
     });
 
+    // Components on a page are counted down to the next page, which counts its own.
+    const componentsOf = (path: string): number => (children.get(path) ?? [])
+        .filter(child => !child.isPage)
+        .reduce((total, child) => total + 1 + componentsOf(child.path), 0);
+
     const rows: TreeRow[] = [];
-    const visit = (key: string | null, depth: number) => {
+    const visit = (key: string | null, depth: number, ancestors: string[]) => {
         (children.get(key) ?? []).forEach(item => {
-            rows.push({item, depth});
-            visit(item.path, depth + 1);
+            rows.push({
+                item,
+                depth,
+                ancestors,
+                hasChildren: (children.get(item.path) ?? []).length > 0,
+                componentCount: item.isPage ? componentsOf(item.path) : 0
+            });
+            visit(item.path, depth + 1, [...ancestors, item.path]);
         });
     };
-    visit(null, 0);
+    visit(null, 0, []);
     return rows;
 }
 
@@ -106,19 +136,62 @@ function filterTree(rows: TreeRow[], term: string): TreeRow[] {
     return rows.filter(({item}) => kept.has(item.path));
 }
 
+/** The language a request asked for, by name: "English" rather than "en". */
+function languageName(code: string | null | undefined): string | null {
+    if (!code) {
+        return null;
+    }
+
+    try {
+        return new Intl.DisplayNames(['en'], {type: 'language'}).of(code) ?? code;
+    } catch {
+        return code;
+    }
+}
+
+function counted(count: number, singular: string): string {
+    return `${count} ${singular}${count === 1 ? '' : 's'}`;
+}
+
+/**
+ * What the request asks, in one sentence: who, how many pages and components, in which language.
+ * Counted on the reviewable items, so it matches the tree below it. Null for a task with no
+ * workflow behind it, which says what it wants in its own description.
+ */
+function requestSentence(task: TaskBoardNode, rows: TreeRow[]): {main: string; detail: string | null} | null {
+    if (!task.workflowStartedBy) {
+        return null;
+    }
+
+    const pages = rows.filter(row => row.item.isPage).length;
+    const components = rows.length - pages;
+    const what = [pages > 0 ? counted(pages, 'page') : null, components > 0 ? counted(components, 'component') : null]
+        .filter(Boolean)
+        .join(' and ') || 'nothing you can read';
+    const language = languageName(task.requestLanguage);
+    const requested = formatCreatedDate(task.workflowStartDate);
+    return {
+        main: `${task.workflowStartedBy} requested the publication of ${what}${language ? ` in ${language}` : ''}`,
+        detail: [task.workflowName, requested ? `Requested on ${requested}` : null].filter(Boolean).join(' · ') || null
+    };
+}
+
 type TaskItemListProps = {
     rows: TreeRow[];
     isClosed: boolean;
     selectedUuid: string | null;
     /** Absent when jContent lends no side panel: the names are then plain text. */
     onSelect?: (item: TaskTarget) => void;
+    collapsed: Set<string>;
+    /** Absent while a filter is applied: every match is shown, so there is nothing to fold. */
+    onToggle?: (path: string) => void;
 };
 
-function TaskItemList({rows, isClosed, selectedUuid, onSelect}: Readonly<TaskItemListProps>) {
+function TaskItemList({rows, isClosed, selectedUuid, onSelect, collapsed, onToggle}: Readonly<TaskItemListProps>) {
     const language = jcontentLanguage();
     return (
         <ul className="task-detail__items">
-            {rows.map(({item: target, depth}) => {
+            {rows.map(({item: target, depth, hasChildren, componentCount}) => {
                 const location = locationUrl(target, language);
                 return (
                     <li
@@ -128,6 +201,18 @@ function TaskItemList({rows, isClosed, selectedUuid, onSelect}: Readonly<TaskIte
                         data-sel-depth={depth}
                     >
                         <div className="task-detail__item-name">
+                            {hasChildren && onToggle ? (
+                                <button
+                                    type="button"
+                                    className="task-detail__toggle"
+                                    aria-expanded={!collapsed.has(target.path)}
+                                    aria-label={`${collapsed.has(target.path) ? 'Expand' : 'Collapse'} ${target.displayName}`}
+                                    data-sel-role="target-toggle"
+                                    onClick={() => onToggle(target.path)}
+                                >
+                                    {collapsed.has(target.path) ? <ChevronRight size="small"/> : <ChevronDown size="small"/>}
+                                </button>
+                            ) : <span className="task-detail__toggle-spacer"/>}
                             {target.isPage && <Page className="task-detail__page-icon" size="small" aria-hidden="true" data-sel-role="target-page-icon"/>}
                             {/* The name shows the item in jContent's side panel; the eye icon still
                                 opens the whole page in a new tab. */}
@@ -149,7 +234,9 @@ function TaskItemList({rows, isClosed, selectedUuid, onSelect}: Readonly<TaskIte
                                 </Typography>
                             )}
                             <Typography component="span" variant="caption" weight="light">
-                                {target.typeName}
+                                {target.isPage ?
+                                    `${target.typeName} · ${componentCount} ${componentCount === 1 ? 'component' : 'components'}` :
+                                    target.typeName}
                             </Typography>
                         </div>
                         {/* Two fixed slots, so the icons line up down the list even on a row that
@@ -274,11 +361,36 @@ export default function TaskDetailModal({task, scope, currentUserKey, canReviewA
         };
     }, [graphqlEndpoint, hasRequest, task.id]);
 
-    const tree = useMemo(() => (items ? asTree(items) : null), [items]);
+    const tree = useMemo(() => (items ? asTree(items.filter(isReviewable)) : null), [items]);
+    // Folded pages. The first page opens, the others start folded, so a long request reads as the
+    // list of its pages first.
+    const [collapsed, setCollapsed] = useState<Set<string> | null>(null);
+    useEffect(() => {
+        if (tree && collapsed === null) {
+            setCollapsed(new Set(tree.filter((row, index) => row.hasChildren && index > 0).map(row => row.item.path)));
+        }
+    }, [tree, collapsed]);
+    const folded = useMemo(() => collapsed ?? new Set<string>(), [collapsed]);
+    const term = filter.trim().toLowerCase();
     const shown = useMemo(() => {
-        const term = filter.trim().toLowerCase();
-        return tree && term ? filterTree(tree, term) : tree;
-    }, [tree, filter]);
+        if (!tree) {
+            return null;
+        }
+
+        return term ? filterTree(tree, term) : tree.filter(row => !row.ancestors.some(path => folded.has(path)));
+    }, [tree, term, folded]);
+    const foldable = useMemo(() => (tree ?? []).filter(row => row.hasChildren).map(row => row.item.path), [tree]);
+    const toggle = (path: string) => setCollapsed(previous => {
+        const next = new Set(previous ?? []);
+        if (next.has(path)) {
+            next.delete(path);
+        } else {
+            next.add(path);
+        }
+
+        return next;
+    });
+    const sentence = tree ? requestSentence(task, tree) : null;
 
     const count = taskItemCount(task);
     const unreadable = hasRequest && items ? count - items.length : 0;
@@ -313,8 +425,18 @@ export default function TaskDetailModal({task, scope, currentUserKey, canReviewA
                             {targetTitle}
                         </a>
                     )}
-                    {task.workflowSummary && <Typography component="p" variant="body">{task.workflowSummary}</Typography>}
-                    {description && description !== task.workflowSummary && (
+                    {/* One sentence a reviewer can read, built from the workflow's own data, rather than the
+                        engine's summary. That summary stays until the items have loaded, and for a
+                        request whose parts cannot be resolved. */}
+                    {sentence ? (
+                        <div className="task-detail__sentence" data-sel-role="task-request-sentence">
+                            <Typography component="p" variant="body" weight="semiBold">{sentence.main}</Typography>
+                            {sentence.detail && <Typography component="p" variant="caption" weight="light">{sentence.detail}</Typography>}
+                        </div>
+                    ) : task.workflowSummary && <Typography component="p" variant="body">{task.workflowSummary}</Typography>}
+                    {/* The description written when a workflow task is created repeats the summary
+                        with a different count; only a task without a workflow has one worth reading. */}
+                    {description && !task.workflowSummary && (
                         <Typography component="p" variant="body" className="task-detail__description">{description}</Typography>
                     )}
                     {count > 0 && (
@@ -322,6 +444,15 @@ export default function TaskDetailModal({task, scope, currentUserKey, canReviewA
                             <Typography component="p" variant="body" weight="semiBold">
                                 {hasRequest ? `In this request (${count})` : `Items (${count})`}
                             </Typography>
+                            {foldable.length > 0 && !term && (
+                                <Button
+                                    size="small"
+                                    variant="ghost"
+                                    label={folded.size > 0 ? 'Expand all' : 'Collapse all'}
+                                    data-sel-role="task-detail-toggle-all"
+                                    onClick={() => setCollapsed(folded.size > 0 ? new Set() : new Set(foldable))}
+                                />
+                            )}
                             <Input
                                 variant="search"
                                 placeholder="Filter items"
@@ -339,7 +470,14 @@ export default function TaskDetailModal({task, scope, currentUserKey, canReviewA
                     )}
                     {!shown && !loadError && <Loader size="small"/>}
                     {shown && shown.length > 0 && (
-                        <TaskItemList rows={shown} isClosed={isClosed} selectedUuid={selected?.uuid ?? null} onSelect={preview ? showInPanel : undefined}/>
+                        <TaskItemList
+                            rows={shown}
+                            isClosed={isClosed}
+                            selectedUuid={selected?.uuid ?? null}
+                            collapsed={folded}
+                            onSelect={preview ? showInPanel : undefined}
+                            onToggle={term ? undefined : toggle}
+                        />
                     )}
                     {shown && shown.length === 0 && filter && (
                         <Typography component="p" variant="caption" weight="light">No item matches this filter.</Typography>
