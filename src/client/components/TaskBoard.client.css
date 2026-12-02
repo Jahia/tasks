@@ -416,6 +416,17 @@
 }
 
 /* The task modal. Only the item list scrolls, so the task and its actions stay in view. */
+
+/* The state and language chips on the title's line, not stacked under it: Moonstone's header is a
+   column (flexCol_nowrap), and its second row ran into the first line of the body. Doubled class to
+   win over that utility class. */
+.task-detail__header.task-detail__header {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--spacing-small);
+}
+
 .task-detail__chips {
     display: flex;
     gap: var(--spacing-small);

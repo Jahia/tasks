@@ -292,7 +292,7 @@ export default function TaskDetailModal({task, scope, currentUserKey, canReviewA
     return (
         <Modal isOpen size={preview ? 'full' : 'large'} data-sel-role="task-detail" onOpenChange={isOpen => !isOpen && onClose()}>
             <>
-                <ModalHeader title={task.title ?? 'Untitled task'}>
+                <ModalHeader title={task.title ?? 'Untitled task'} className="task-detail__header">
                     <div className="task-detail__chips">
                         <Chip label={stateLabel(task.state)} color={(task.state && STATE_CHIP_COLOR[task.state]) || 'default'}/>
                         {task.requestLanguage && <Chip label={task.requestLanguage.toUpperCase()} color="reassuring"/>}
