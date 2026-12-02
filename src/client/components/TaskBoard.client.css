@@ -526,3 +526,30 @@
     display: flex;
     justify-content: center;
 }
+
+/* The request in one sentence, above the details of the task. */
+.task-detail__sentence {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+/* The fold control of a page, or the same width of nothing, so names stay aligned down the tree. */
+.task-detail__toggle,
+.task-detail__toggle-spacer {
+    display: inline-flex;
+    flex: none;
+    align-self: center;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+}
+
+.task-detail__toggle {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-gray_dark);
+    cursor: pointer;
+}

@@ -98,8 +98,33 @@ public class GqlTaskTarget {
         // getDisplayableName() is the same resolution jContent's own lists use: the node's title
         // where the type declares a primary item, and the node name where it does not. A generated
         // node name is still a poor label, but it is the only honest one for content with no title.
-        String displayable = node.getDisplayableName();
+        //
+        // Read in a session that has a language: the task's own session has none, so a title,
+        // which is internationalized, was never found and every item fell back to its node name.
+        String displayable = localized().getDisplayableName();
         return (displayable == null || displayable.isEmpty()) ? node.getName() : displayable;
+    }
+
+    @GraphQLField
+    @GraphQLName("nodeType")
+    @GraphQLDescription("The target's primary node type, e.g. jnt:page -- for telling content from structure, not for display")
+    public String getNodeType() {
+        try {
+            return node.getPrimaryNodeTypeName();
+        } catch (RepositoryException e) {
+            throw new TaskGraphQLException("Unable to read the target's content type", e);
+        }
+    }
+
+    /** The same node in the edit workspace, in the request's language, or the viewer's when unknown. */
+    private JCRNodeWrapper localized() {
+        try {
+            return JCRSessionFactory.getInstance()
+                    .getCurrentUserSession(Constants.EDIT_WORKSPACE, previewLocale != null ? previewLocale : JahiaLocaleContextHolder.getLocale())
+                    .getNodeByIdentifier(node.getIdentifier());
+        } catch (RepositoryException e) {
+            return node;
+        }
     }
 
     @GraphQLField
