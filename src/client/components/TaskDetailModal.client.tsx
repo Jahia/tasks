@@ -15,7 +15,8 @@ import {
     preferListView,
     STATE_CHIP_COLOR,
     stateLabel,
-    TaskActions
+    TaskActions,
+    TaskKindIcon
 } from './taskPresentation.client';
 import {useTaskPreview} from './taskPreview.context';
 
@@ -406,6 +407,7 @@ export default function TaskDetailModal({task, scope, currentUserKey, canReviewA
             <>
                 <ModalHeader title={task.title ?? 'Untitled task'} className="task-detail__header">
                     <div className="task-detail__chips">
+                        <TaskKindIcon task={task}/>
                         <Chip label={stateLabel(task.state)} color={(task.state && STATE_CHIP_COLOR[task.state]) || 'default'}/>
                         {task.requestLanguage && <Chip label={task.requestLanguage.toUpperCase()} color="reassuring"/>}
                     </div>

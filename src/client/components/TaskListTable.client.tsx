@@ -24,7 +24,8 @@ import {
     formatDueDate,
     STATE_CHIP_COLOR,
     stateLabel,
-    TaskActions
+    TaskActions,
+    TaskKindIcon
 } from './taskPresentation.client';
 import {capitalize} from './task.shared';
 import TaskDetailModal, {taskItemsSummary} from './TaskDetailModal.client';
@@ -162,7 +163,10 @@ export default function TaskListTable({
             isSortable: true,
             render: ({data}) => (
                 <div className="task-list__task-cell">
-                    <Typography variant="body" weight="semiBold" className="task-list__ellipsis">{data.title ?? 'Untitled task'}</Typography>
+                    <div className="task-list__title-line">
+                        <TaskKindIcon task={data}/>
+                        <Typography variant="body" weight="semiBold" className="task-list__ellipsis">{data.title ?? 'Untitled task'}</Typography>
+                    </div>
                     {/* One line under the title, so the row keeps the table's height: the workflow
                         summary already states the item count, the count stands in for it otherwise.
                         The rest is in the task modal. */}
