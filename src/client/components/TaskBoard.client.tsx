@@ -40,8 +40,6 @@ import type {
 import {announceCreatedListViewed, announceTaskClosed} from '../lib/closedTaskAlerts';
 import {announceTaskChanged} from '../lib/assignedTaskAlerts';
 import {UPDATE_TASK_STATE_MUTATION} from './task.shared';
-import {TASK_REQUEST_ITEMS_QUERY} from './taskBoard.shared';
-import type {TaskRequestItemsQueryResult, TaskTarget} from './taskBoard.shared';
 import {
     descriptionWithoutPaths,
     dueTone,
@@ -49,14 +47,13 @@ import {
     counterpartyName,
     formatCreatedDate,
     formatDueDate,
-    jcontentLanguage,
-    locationUrl,
-    preferListView,
     STATE_CHIP_COLOR,
     stateLabel,
-    TaskActions
+    TaskActions,
+    TaskKindIcon
 } from './taskPresentation.client';
 import TaskListTable from './TaskListTable.client';
+import TaskDetailModal, {taskItemCount, taskItemsSummary} from './TaskDetailModal.client';
 import './TaskBoard.client.css';
 
 export const DEFAULT_PAGE_SIZE = 25;
@@ -147,7 +144,6 @@ function TaskCard({task, currentUserKey, canReviewAll, isBusy, canDrag, scope, g
     const targetTitle = task.targetNode?.property?.value;
     const createdDate = formatCreatedDate(task.createdDate);
     const closedDate = formatCreatedDate(task.closedDate);
-    const language = jcontentLanguage();
     const dueLabel = formatDueDate(task.dueDate);
     const tone = dueTone(task.dueDate);
     // The workflow-engine-derived summary (TaskBoardQueryExtensions#getWorkflowSummary) is only
@@ -168,44 +164,11 @@ function TaskCard({task, currentUserKey, canReviewAll, isBusy, canDrag, scope, g
     // card up as urgent would be the loudest possible version of it.
     const dueHighlight = !isClosed && (tone === 'soon' || tone === 'late') ? ` task-board__card--due-${tone}` : '';
 
-    /*
-     * What this card lists, and why it is not always `targets`.
-     *
-     * A publication request is one process covering a whole selection, but the task the engine
-     * raises from it records only the selection's FIRST entry -- core's WorkflowService#startProcess
-     * keeps the rest in a `nodeIds` process variable and JBPMTaskLifeCycleEventListener writes just
-     * `nodeId` onto the node. So for a workflow task `targets`, which reads that property, names
-     * one item out of however many are actually waiting, and `requestItems` is the real list (see
-     * GqlTaskBoard#getRequestItems). A plain task has no request at all and keeps its targets.
-     *
-     * The decision stays one decision either way: the outcome belongs to the process, not to an
-     * item, which is why Publish/Reject are at the foot of the card and never on a row.
-     */
-    const [extraItems, setExtraItems] = useState<TaskTarget[] | null>(null);
-    const [isExpanding, setIsExpanding] = useState(false);
-    const [expandError, setExpandError] = useState<string | null>(null);
-    const requestCount = task.requestItemCount;
-    const hasRequest = requestCount !== null && requestCount !== undefined;
-    const items = extraItems ?? (hasRequest ? task.requestItems : task.targets);
-    // Items the card is not showing. Before expanding that is just the ones it did not ask for;
-    // after expanding it is the ones the viewer is not allowed to read, which is a different
-    // sentence -- see the two branches below the list.
-    const unshown = hasRequest ? requestCount - items.length : 0;
-
-    const showEveryItem = useCallback(async () => {
-        setIsExpanding(true);
-        setExpandError(null);
-        try {
-            const data = await callGraphQL<TaskRequestItemsQueryResult>(
-                graphqlEndpoint, TASK_REQUEST_ITEMS_QUERY, {id: task.id}
-            );
-            setExtraItems(data.task.requestItems);
-        } catch (error) {
-            setExpandError(error instanceof Error ? error.message : String(error));
-        } finally {
-            setIsExpanding(false);
-        }
-    }, [graphqlEndpoint, task.id]);
+    // The items themselves are in the modal: listed on the card, a request of dozens of items made
+    // the card as long as the column. See TaskDetailModal.
+    // Not when the workflow summary is shown: it already says how many items are involved.
+    const itemsSummary = task.workflowSummary ? null : taskItemsSummary(task);
+    const [isDetailOpen, setIsDetailOpen] = useState(false);
 
     return (
         <div
@@ -237,6 +200,7 @@ function TaskCard({task, currentUserKey, canReviewAll, isBusy, canDrag, scope, g
                 ].join(' · ')}
             </Typography>
             <div className="task-board__card-header">
+                <TaskKindIcon task={task}/>
                 <Typography component="span" weight="semiBold" variant="body" className="task-board__title">
                     {task.title ?? 'Untitled task'}
                 </Typography>
@@ -274,102 +238,39 @@ function TaskCard({task, currentUserKey, canReviewAll, isBusy, canDrag, scope, g
                     {summaryLine}
                 </Typography>
             )}
-            {/* What the task is about, named rather than pathed -- one row per item. For a
-                publication request that is every item the request covers, not the one the task
-                node happens to name; see the comment on `items` above. */}
-            {hasRequest && (
-                <Typography component="p" variant="caption" weight="semiBold" className="task-board__targets-heading">
-                    {requestCount === 1 ? 'In this request' : `In this request (${requestCount})`}
+            {itemsSummary && (
+                <Typography component="p" variant="caption" weight="semiBold" className="task-board__items-summary" data-sel-role="task-items-summary">
+                    {itemsSummary}
                 </Typography>
             )}
-            {items.length > 0 && (
-                <ul className="task-board__targets">
-                    {items.map(target => {
-                        const location = locationUrl(target, language);
-                        return (
-                            <li key={target.uuid} className="task-board__target">
-                                <Typography component="span" weight="semiBold" variant="body">
-                                    {target.displayName}
-                                </Typography>
-                                <Typography component="span" variant="caption" weight="light">
-                                    {target.typeName}
-                                </Typography>
-                                {/* Per item, not per card: a reviewer answering a request has
-                                    several things to look at, and a single Preview at the foot of
-                                    the card could only ever open one of them -- under a label that
-                                    did not say which. TaskActions drops its own Preview when the
-                                    card is showing this list (offerPreview below). */}
-                                {target.previewUrl && !isClosed && (
-                                    <Button
-                                        size="default"
-                                        variant="ghost"
-                                        label="Preview"
-                                        data-sel-role="target-preview"
-                                        onClick={() => window.open(target.previewUrl!, '_blank', 'noopener,noreferrer')}
-                                    />
-                                )}
-                                {/* No Edit on a closed task: the content is still named, because
-                                    that is the record of what the work was about, but there is
-                                    nothing left to do to it from here. The live cards keep it. */}
-                                {location && !isClosed && (
-                                    <Button
-                                        size="default"
-                                        variant="outlined"
-                                        label="Edit"
-                                        data-sel-role="target-edit"
-                                        data-sel-target-in-page={String(target.inPage)}
-                                        onClick={() => {
-                                            // A new tab, not this one: the board is a working list
-                                            // somebody is going down, and editing one item should
-                                            // not cost them their place in it -- there are usually
-                                            // several tasks to get through, and often several
-                                            // targets on one task.
-                                            //
-                                            // preferListView writes localStorage, which the new tab
-                                            // reads from the same origin, so it still decides what
-                                            // is behind the editor once it is closed there.
-                                            preferListView(location.site, location.mode);
-                                            window.open(location.url, '_blank', 'noopener');
-                                        }}
-                                    />
-                                )}
-                            </li>
-                        );
-                    })}
-                </ul>
-            )}
-            {/* Not yet expanded: the rest of the request is a fetch away. */}
-            {unshown > 0 && extraItems === null && (
+            <div className="task-board__card-footer">
                 <Button
-                    size="small"
+                    size="default"
                     variant="ghost"
-                    label={isExpanding ? 'Loading...' : `Show all ${requestCount}`}
-                    isDisabled={isExpanding}
-                    data-sel-role="request-show-all"
-                    onClick={showEveryItem}
+                    label="View details"
+                    data-sel-role="task-view-details"
+                    onClick={() => setIsDetailOpen(true)}
                 />
-            )}
-            {/* Already expanded and still short: the gap is what the viewer may not read. Said
-                outright rather than left as a shorter list, which would read as the whole request
-                and quietly understate what the decision covers. */}
-            {unshown > 0 && extraItems !== null && (
-                <Typography component="p" variant="caption" weight="light" className="task-board__targets-note">
-                    {`${unshown} of the ${requestCount} items in this request are not yours to open`}
-                </Typography>
-            )}
-            {expandError && (
-                <Typography component="p" variant="caption" className="task-board__targets-note">
-                    {`Could not load the rest of this request: ${expandError}`}
-                </Typography>
-            )}
             <TaskActions
                 task={task}
                 currentUserKey={currentUserKey}
                 canReviewAll={canReviewAll}
                 isBusy={isBusy}
-                offerPreview={!hasRequest}
+                offerPreview={taskItemCount(task) === 0}
                 onAction={onAction}
             />
+            </div>
+            {isDetailOpen && (
+                <TaskDetailModal
+                    task={task}
+                    currentUserKey={currentUserKey}
+                    canReviewAll={canReviewAll}
+                    isBusy={isBusy}
+                    graphqlEndpoint={graphqlEndpoint}
+                    onAction={onAction}
+                    onClose={() => setIsDetailOpen(false)}
+                />
+            )}
         </div>
     );
 }
@@ -827,7 +728,8 @@ export default function TaskBoard({title, initialColumns, graphqlEndpoint, curre
                 sortBy={sortBy}
                 sortOrder={sortOrder}
                 onSortChange={changeListSort}
-                onAction={handleAction}
+                graphqlEndpoint={graphqlEndpoint}
+                    onAction={handleAction}
                 totalCount={totalCount}
                 page={listPage}
                 pageSize={listPageSize}

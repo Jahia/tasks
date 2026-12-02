@@ -10,8 +10,8 @@
  * keeps the search, the sort and the scope that were already in effect.
  */
 
-import {useMemo} from 'react';
-import {Chip, DataTable, Typography} from '@jahia/moonstone';
+import {useMemo, useState} from 'react';
+import {Button, Chip, DataTable, Typography} from '@jahia/moonstone';
 // Type-only, so nothing is imported at runtime from this subpath: the DataTable *component* comes
 // from the package's main entry above, while its types are published under the './DataTable'
 // export condition.
@@ -24,9 +24,11 @@ import {
     formatDueDate,
     STATE_CHIP_COLOR,
     stateLabel,
-    TaskActions
+    TaskActions,
+    TaskKindIcon
 } from './taskPresentation.client';
 import {capitalize} from './task.shared';
+import TaskDetailModal, {taskItemsSummary} from './TaskDetailModal.client';
 
 /**
  * One row of the table.
@@ -105,6 +107,16 @@ const PRIORITY_WEIGHT: Record<string, 'default' | 'bold' | 'light'> = {
     low: 'light'
 };
 
+function secondaryLine(task: TaskBoardNode, showCandidates: boolean): string | null {
+    const parts = [task.workflowSummary ?? taskItemsSummary(task)];
+    if (showCandidates && task.candidateDisplayNames.length > 0) {
+        parts.push(`Can be taken by: ${task.candidateDisplayNames.join(', ')}`);
+    }
+
+    const line = parts.filter(Boolean).join(' · ');
+    return line || null;
+}
+
 type TaskListTableProps = {
     tasks: TaskBoardNode[];
     currentUserKey: string;
@@ -118,6 +130,8 @@ type TaskListTableProps = {
     sortOrder: SortDirection;
     onSortChange: (sortBy: string, sortOrder: SortDirection) => void;
     onAction: (mutation: string, variables: Record<string, unknown>) => void;
+    /** Where the task modal fetches the full list of a request's items. */
+    graphqlEndpoint: string;
     /** Every task the query matched, not just the ones on this page -- Pagination needs the whole count to size itself. */
     totalCount: number;
     /** 1-based, as moonstone's Pagination counts. */
@@ -130,12 +144,15 @@ type TaskListTableProps = {
 
 export default function TaskListTable({
     tasks, currentUserKey, canReviewAll, busyTaskId, showCandidates, scope,
-    sortBy, sortOrder, onSortChange, onAction,
+    sortBy, sortOrder, onSortChange, onAction, graphqlEndpoint,
     totalCount, page, pageSize, pageSizeOptions, onPageChange, onPageSizeChange
 }: Readonly<TaskListTableProps>) {
     // 'actions' carries no value of its own; the column exists so DataTable has a key to hang the
     // actions cell on, and that cell is built from the whole row.
     const rows: TaskRow[] = useMemo(() => tasks.map(task => ({...task, actions: null})), [tasks]);
+    const [detailTaskId, setDetailTaskId] = useState<string | null>(null);
+    // Looked up on each render, so the modal shows the task as the last fetch left it.
+    const detailTask = detailTaskId ? tasks.find(task => task.id === detailTaskId) ?? null : null;
 
     const {column: sortColumn, direction: sortDirection} = fromListSortArgument(sortBy, sortOrder);
 
@@ -146,13 +163,16 @@ export default function TaskListTable({
             isSortable: true,
             render: ({data}) => (
                 <div className="task-list__task-cell">
-                    <Typography variant="body" weight="semiBold">{data.title ?? 'Untitled task'}</Typography>
-                    {data.workflowSummary && (
-                        <Typography variant="caption" weight="light">{data.workflowSummary}</Typography>
-                    )}
-                    {showCandidates && data.candidateDisplayNames.length > 0 && (
-                        <Typography variant="caption" weight="light">
-                            {`Can be taken by: ${data.candidateDisplayNames.join(', ')}`}
+                    <div className="task-list__title-line">
+                        <TaskKindIcon task={data}/>
+                        <Typography variant="body" weight="semiBold" className="task-list__ellipsis">{data.title ?? 'Untitled task'}</Typography>
+                    </div>
+                    {/* One line under the title, so the row keeps the table's height: the workflow
+                        summary already states the item count, the count stands in for it otherwise.
+                        The rest is in the task modal. */}
+                    {secondaryLine(data, showCandidates) && (
+                        <Typography variant="caption" weight="light" className="task-list__ellipsis" data-sel-role="task-secondary-line">
+                            {secondaryLine(data, showCandidates)}
                         </Typography>
                     )}
                 </div>
@@ -203,7 +223,8 @@ export default function TaskListTable({
             // The key switches with the column so the header sorts on what it is showing.
             key: scope === 'createdByMe' ? 'owner' : 'creator',
             label: counterpartyLabel(scope),
-            width: '180px',
+            // Account names ("pam") and "Unassigned" fit; the space goes to the Actions column.
+            width: '130px',
             isSortable: true,
             render: ({data}) => (
                 <Typography variant="body">{counterpartyName(data, scope)}</Typography>
@@ -212,7 +233,8 @@ export default function TaskListTable({
         {
             key: 'state',
             label: 'State',
-            width: '120px',
+            // The widest chip, "Cancelled", and no more.
+            width: '104px',
             isSortable: true,
             render: ({data}) => (
                 <Chip label={stateLabel(data.state)} color={STATE_CHIP_COLOR[data.state ?? ''] ?? 'default'}/>
@@ -223,15 +245,24 @@ export default function TaskListTable({
             label: 'Actions',
             // The board's cards show these as a row of buttons and so does this cell, so it needs
             // room for the widest set (Start / Unassign / Refuse / Close) rather than one icon.
-            width: '320px',
+            width: '420px',
             render: ({data}) => (
-                <TaskActions
-                    task={data}
-                    currentUserKey={currentUserKey}
-                    canReviewAll={canReviewAll}
-                    isBusy={busyTaskId === data.id}
-                    onAction={onAction}
-                />
+                <div className="task-list__actions-cell">
+                    <Button
+                        size="default"
+                        variant="ghost"
+                        label="Details"
+                        data-sel-role="task-view-details"
+                        onClick={() => setDetailTaskId(data.id)}
+                    />
+                    <TaskActions
+                        task={data}
+                        currentUserKey={currentUserKey}
+                        canReviewAll={canReviewAll}
+                        isBusy={busyTaskId === data.id}
+                        onAction={onAction}
+                    />
+                </div>
             )
         }
     ], [showCandidates, scope, currentUserKey, canReviewAll, busyTaskId, onAction]);
@@ -271,6 +302,17 @@ export default function TaskListTable({
                 onPageChange={onPageChange}
                 onItemsPerPageChange={onPageSizeChange}
             />
+            {detailTask && (
+                <TaskDetailModal
+                    task={detailTask}
+                    currentUserKey={currentUserKey}
+                    canReviewAll={canReviewAll}
+                    isBusy={busyTaskId === detailTask.id}
+                    graphqlEndpoint={graphqlEndpoint}
+                    onAction={onAction}
+                    onClose={() => setDetailTaskId(null)}
+                />
+            )}
         </div>
     );
 }

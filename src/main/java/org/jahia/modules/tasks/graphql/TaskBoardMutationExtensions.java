@@ -13,6 +13,9 @@ import org.jahia.services.content.JCRSessionFactory;
 import org.jahia.services.content.JCRSessionWrapper;
 import org.jahia.services.content.JCRTemplate;
 import org.jahia.services.usermanager.JahiaUser;
+import org.jahia.services.workflow.WorkflowService;
+import org.jahia.services.workflow.WorkflowTask;
+import org.jahia.utils.i18n.JahiaLocaleContextHolder;
 
 import javax.jcr.RepositoryException;
 import java.util.Arrays;
@@ -132,7 +135,8 @@ public final class TaskBoardMutationExtensions {
     @GraphQLDescription("Complete a task with one of its declared outcomes (e.g. \"Publish\" / \"Reject publication\" for a workflow task's declared possibleOutcomes)")
     public static GqlTaskBoard completeTask(
             @GraphQLName("id") @GraphQLNonNull String id,
-            @GraphQLName("outcome") @GraphQLNonNull String outcome) throws RepositoryException {
+            @GraphQLName("outcome") @GraphQLNonNull String outcome,
+            @GraphQLName("comment") @GraphQLDescription("Optional note for the requester, added to the workflow's history before the step completes. Ignored on a plain task.") String comment) throws RepositoryException {
         JCRSessionWrapper session = session();
         JahiaUser user = TaskAuthorizationService.requireNonGuest(session);
         JCRNodeWrapper task = loadTask(session, id);
@@ -145,6 +149,12 @@ public final class TaskBoardMutationExtensions {
             throw new TaskGraphQLException("\"" + outcome + "\" is not a valid outcome for this task");
         }
 
+        // Before the step completes: once it does, the process may end and take its history out of
+        // reach of a comment.
+        if (comment != null && !comment.trim().isEmpty()) {
+            addWorkflowComment(task, comment.trim(), user);
+        }
+
         // finalOutcome must be set before state flips to "finished" in the same save:
         // the Drools rule reads finalOutcome off this same node when it reacts to the
         // state change, so both writes need to land together in one save - which is why
@@ -154,6 +164,27 @@ public final class TaskBoardMutationExtensions {
             t.setProperty(PROPERTY_STATE, STATE_FINISHED);
         });
         return refreshed(session, id);
+    }
+
+    /**
+     * Adds a comment to the workflow behind a workflow task, the way jContent's own workflow dialog
+     * does (WorkflowService#addComment with the process id, provider and user key). The task node
+     * records the engine task, not its process, so the process is looked up from the task.
+     */
+    private static void addWorkflowComment(JCRNodeWrapper task, String comment, JahiaUser user) throws RepositoryException {
+        if (!task.isNodeType("jnt:workflowTask") || !task.hasProperty("provider") || !task.hasProperty("taskId")) {
+            return;
+        }
+
+        String provider = task.getPropertyAsString("provider");
+        WorkflowService workflowService = WorkflowService.getInstance();
+        WorkflowTask workflowTask = workflowService.getWorkflowTask(task.getPropertyAsString("taskId"), provider,
+                JahiaLocaleContextHolder.getLocale());
+        if (workflowTask == null || workflowTask.getProcessId() == null) {
+            throw new TaskGraphQLException("The workflow behind this task is no longer running, so the comment could not be added");
+        }
+
+        workflowService.addComment(workflowTask.getProcessId(), provider, comment, user.getUserKey());
     }
 
     // Not part of the enum choicelist in definitions.cnd (only active/started/finished/suspended

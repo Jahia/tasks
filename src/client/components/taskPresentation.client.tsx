@@ -7,7 +7,8 @@
  * board, is what lets the board import the list without the two importing each other.
  */
 
-import {Button, Typography} from '@jahia/moonstone';
+import {useState} from 'react';
+import {Button, CloudUpload, Modal, ModalBody, ModalFooter, ModalHeader, Task, Textarea, Typography, Visibility, Workflow} from '@jahia/moonstone';
 import {
     ASSIGN_TASK_TO_ME_MUTATION,
     CLOSED_STATE,
@@ -21,6 +22,42 @@ import {
 import type {TaskBoardNode, TaskScope, TaskTarget} from './taskBoard.shared';
 import {capitalize, UPDATE_TASK_STATE_MUTATION} from './task.shared';
 import './TaskBoard.client.css';
+
+type TaskKind = 'publication' | 'workflow' | 'task';
+
+/**
+ * What kind of work a task is: a publication request (a workflow task with content to publish),
+ * another workflow task, or a plain task somebody raised by hand.
+ */
+export function taskKind(task: TaskBoardNode): TaskKind {
+    if (task.taskType !== 'jnt:workflowTask') {
+        return 'task';
+    }
+
+    return task.requestItemCount === null || task.requestItemCount === undefined ? 'workflow' : 'publication';
+}
+
+const TASK_KIND_LABEL: Record<TaskKind, string> = {
+    publication: 'Publication request',
+    workflow: 'Workflow task',
+    task: 'Task'
+};
+
+/**
+ * The icon before a task's title, so a publication request stands out from the rest. CloudUpload
+ * is the icon of jContent's Publish actions, which editors already read as "publish".
+ */
+export function TaskKindIcon({task}: Readonly<{task: TaskBoardNode}>) {
+    const kind = taskKind(task);
+    const props = {size: 'small' as const, className: `task-kind task-kind--${kind}`, 'aria-label': TASK_KIND_LABEL[kind], role: 'img'};
+    return (
+        <span className="task-kind__wrapper" title={TASK_KIND_LABEL[kind]} data-sel-task-kind={kind}>
+            {kind === 'publication' && <CloudUpload {...props}/>}
+            {kind === 'workflow' && <Workflow {...props}/>}
+            {kind === 'task' && <Task {...props}/>}
+        </span>
+    );
+}
 
 export type ChipColor = 'default' | 'accent' | 'success' | 'warning' | 'danger' | 'reassuring' | 'light';
 
@@ -320,7 +357,64 @@ export type TaskActionsProps = {
 // always-on-screen buttons now instead of a 3-dot menu. TaskBoardMutationExtensions
 // independently re-checks every one of these server-side and is the real security boundary; a
 // wrong guess here just surfaces as an error banner.
+/** An accept-like outcome moves the request on; the others send it back, which is worth a word to the requester. */
+function isApproval(outcome: string): boolean {
+    return /publi|approve|accept|finish/.test(outcome.toLowerCase());
+}
+
+type DecisionConfirmProps = {
+    task: TaskBoardNode;
+    action: MenuAction;
+    onCancel: () => void;
+    onConfirm: (comment: string) => void;
+};
+
+/**
+ * The step between a decision button and the decision: it names the task and the decision, says it
+ * cannot be taken back, and on a rejection or a request for corrections lets the reviewer leave a
+ * comment for the requester, which goes into the workflow's history.
+ */
+function DecisionConfirm({task, action, onCancel, onConfirm}: Readonly<DecisionConfirmProps>) {
+    const [comment, setComment] = useState('');
+    const outcome = String(action.variables.outcome);
+    const approval = isApproval(outcome);
+    return (
+        <Modal isOpen size="small" data-sel-role="task-decision-confirm" onOpenChange={isOpen => !isOpen && onCancel()}>
+            <>
+                <ModalHeader title={`${action.label}?`}/>
+                <ModalBody className="task-decision__body">
+                    <Typography component="p" variant="body" weight="semiBold">{task.title ?? 'Untitled task'}</Typography>
+                    <Typography component="p" variant="body">
+                        {approval ?
+                            `This completes your step${task.workflowName ? ` of the ${task.workflowName.toLowerCase()}` : ''}. It cannot be undone.` :
+                            'The request goes back to its requester. This cannot be undone.'}
+                    </Typography>
+                    {!approval && (
+                        <Textarea
+                            placeholder={`Comment for ${task.workflowStartedBy ?? 'the requester'} (optional)`}
+                            value={comment}
+                            rows={4}
+                            data-sel-role="task-decision-comment"
+                            onChange={event => setComment(event.target.value)}
+                        />
+                    )}
+                </ModalBody>
+                <ModalFooter className="task-decision__footer">
+                    <Button label="Cancel" variant="ghost" data-sel-role="task-decision-cancel" onClick={onCancel}/>
+                    <Button
+                        label={action.label}
+                        color={approval ? 'accent' : 'danger'}
+                        data-sel-role="task-decision-confirm-button"
+                        onClick={() => onConfirm(comment.trim())}
+                    />
+                </ModalFooter>
+            </>
+        </Modal>
+    );
+}
+
 export function TaskActions({task, currentUserKey, canReviewAll, isBusy, offerPreview = true, onAction}: Readonly<TaskActionsProps>) {
+    const [pendingDecision, setPendingDecision] = useState<MenuAction | null>(null);
     const canAct = task.owner === currentUserKey || canReviewAll;
     // Closed is the end of the line: nothing can be started, refused, unassigned or closed again,
     // and none of the state branches below match it. Returning early states that outright rather
@@ -430,10 +524,13 @@ export function TaskActions({task, currentUserKey, canReviewAll, isBusy, offerPr
                 ))}
                 {showPreview && targetUrl && (
                     <Button
-                        label="Preview"
+                        icon={<Visibility/>}
+                        aria-label="Preview"
+                        title="Preview"
                         size="small"
                         variant="ghost"
                         isDisabled={isBusy}
+                        data-sel-role="task-preview"
                         onClick={() => window.open(targetUrl, '_blank', 'noopener,noreferrer')}
                     />
                 )}
@@ -445,12 +542,26 @@ export function TaskActions({task, currentUserKey, canReviewAll, isBusy, offerPr
                             key={String(action.variables.outcome)}
                             label={action.label}
                             size="small"
-                            color="accent"
+                            color={isApproval(String(action.variables.outcome)) ? 'accent' : 'danger'}
+                            variant={isApproval(String(action.variables.outcome)) ? 'default' : 'outlined'}
                             isDisabled={isBusy}
-                            onClick={() => onAction(action.mutation, action.variables)}
+                            data-sel-role="task-decision"
+                            data-sel-outcome={String(action.variables.outcome)}
+                            onClick={() => setPendingDecision(action)}
                         />
                     ))}
                 </div>
+            )}
+            {pendingDecision && (
+                <DecisionConfirm
+                    task={task}
+                    action={pendingDecision}
+                    onCancel={() => setPendingDecision(null)}
+                    onConfirm={comment => {
+                        setPendingDecision(null);
+                        onAction(pendingDecision.mutation, comment ? {...pendingDecision.variables, comment} : pendingDecision.variables);
+                    }}
+                />
             )}
         </div>
     );

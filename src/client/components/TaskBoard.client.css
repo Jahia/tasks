@@ -268,10 +268,7 @@
 .task-board__card--closed .task-board__title,
 .task-board__card--closed .task-board__meta,
 .task-board__card--closed .task-board__summary,
-.task-board__card--closed .task-board__targets,
-/* The target's type, which has a colour of its own on a live card (further down) and would
-   otherwise keep it here - a directly-set colour beats an inherited one however faint. */
-.task-board__card--closed .task-board__target > span:nth-child(2) {
+.task-board__card--closed .task-board__items-summary {
     color: var(--color-gray, #7a7f88);
 }
 
@@ -331,34 +328,10 @@
     color: var(--color-danger_dark, #c1272d);
 }
 
-/*
- * What the task is about: one row per referenced node, each naming the content and its type with a
- * button that lands on it. A list rather than a paragraph because it is a list - most tasks raised
- * from the Content Types accordion point at several records.
- */
-/*
- * The line that says the list below is a publication request's contents rather than the task's
- * own target. Quiet, because it is a label for the rows and not a second title: the rows are what
- * the reviewer reads.
- */
-.task-board__targets-heading {
-    margin: 0;
-    color: var(--color-gray, #7a7f88);
-}
-
 /* What the list could not say by itself: the items the viewer is not allowed to open. */
 .task-board__targets-note {
     margin: 0;
     color: var(--color-gray, #7a7f88);
-}
-
-.task-board__targets {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-nano);
-    margin: 0;
-    padding: 0;
-    list-style: none;
 }
 
 .task-board__target {
@@ -398,3 +371,285 @@
 .task-board__actions-row--decisions {
     margin-top: var(--spacing-small);
 }
+
+/* At most two lines on a card; the whole text is in the task modal. */
+.task-board__summary {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+/* How many items the task covers, in place of the list of them (see TaskDetailModal). */
+.task-board__items-summary {
+    margin: 0;
+    color: var(--color-gray_dark);
+}
+
+.task-board__card-footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--spacing-small);
+}
+
+/* One line in the list: the row is one task among many, the modal has the rest. */
+/* Each line of the Task cell is cut rather than wrapped: DataTable rows have a fixed height, and a
+   wrapped line runs into the next row. */
+.task-list__task-cell {
+    min-width: 0;
+    width: 100%;
+}
+
+.task-list__ellipsis {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.task-list__actions-cell {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--spacing-nano);
+}
+
+/* The task modal. Only the item list scrolls, so the task and its actions stay in view. */
+
+/* The state and language chips on the title's line, not stacked under it: Moonstone's header is a
+   column (flexCol_nowrap), and its second row ran into the first line of the body. Doubled class to
+   win over that utility class. */
+.task-detail__header.task-detail__header {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--spacing-small);
+}
+
+.task-detail__chips {
+    display: flex;
+    gap: var(--spacing-small);
+}
+
+.task-detail__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-small);
+    min-height: 0;
+}
+
+.task-detail__body p {
+    margin: 0;
+}
+
+.task-detail__description {
+    white-space: pre-line;
+}
+
+.task-detail__items-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-medium);
+    padding-top: var(--spacing-small);
+    border-top: 1px solid var(--color-gray_light40);
+}
+
+.task-detail__items {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    max-height: 50vh;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-y: auto;
+}
+
+.task-detail__footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: var(--spacing-small);
+}
+
+/* One row per item: name and type, then the Preview and Edit slots, always at the same place. */
+.task-detail__item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 32px 32px;
+    align-items: center;
+    gap: var(--spacing-nano);
+    min-height: 36px;
+    padding-right: var(--spacing-nano);
+    border-bottom: 1px solid var(--color-gray_light40);
+}
+
+.task-detail__item-name {
+    display: flex;
+    align-items: baseline;
+    gap: var(--spacing-small);
+    min-width: 0;
+}
+
+.task-detail__item-name > .task-detail__page-icon {
+    flex: none;
+    align-self: center;
+    color: var(--color-gray_dark);
+}
+
+/* By class, not by position: the fold control and the page icon come first in the row. */
+.task-detail__item-title {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.task-detail__item-type {
+    flex: none;
+    color: var(--color-gray_dark);
+}
+
+/* A contained item: a short connector before its name says which row above it belongs to. */
+.task-detail__item--child .task-detail__item-name::before {
+    content: '';
+    flex: none;
+    align-self: center;
+    width: 10px;
+    height: 10px;
+    margin-top: -8px;
+    border-bottom: 1px solid var(--color-gray_light);
+    border-left: 1px solid var(--color-gray_light);
+}
+
+.task-detail__item-action {
+    display: flex;
+    justify-content: center;
+}
+
+/* The request in one sentence, above the details of the task. */
+.task-detail__sentence {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+/* The fold control of a page, or the same width of nothing, so names stay aligned down the tree. */
+.task-detail__toggle,
+.task-detail__toggle-spacer {
+    display: inline-flex;
+    flex: none;
+    align-self: center;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+}
+
+.task-detail__toggle {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-gray_dark);
+    cursor: pointer;
+}
+
+/* The kind of task, before its title: publication requests in the accent colour so they stand out,
+   the other kinds quiet. */
+.task-kind__wrapper {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+}
+
+.task-kind--publication {
+    color: var(--color-accent, #00a0e3);
+}
+
+.task-kind--workflow,
+.task-kind--task {
+    color: var(--color-gray, #7a7f88);
+}
+
+.task-list__title-line {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-nano);
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* The confirmation before a decision. */
+.task-decision__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-small);
+}
+
+.task-decision__body p {
+    margin: 0;
+}
+
+.task-decision__footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--spacing-small);
+}
+
+/* Pushed to the left of the dialog's footer, away from its buttons. */
+.task-detail__hint {
+    margin-right: auto;
+}
+
+/* With no heading in it, the filter takes the free width and the fold button sits after it. */
+.task-detail__items-header > :not(button) {
+    flex: 1 1 auto;
+}
+
+.task-detail__items-header > button {
+    order: 1;
+}
+
+/* Less air between the title and the sentence under it: Moonstone pads its header on every side,
+   and the body adds its own top padding on top of that. */
+.task-detail__header.task-detail__header {
+    padding-bottom: var(--spacing-nano);
+}
+
+.moonstone-modalBody.task-detail__body,
+.task-detail__layout.task-detail__layout,
+.task-detail__single.task-detail__single {
+    padding-top: 0;
+}
+
+/* In the dialog's footer and the card's, the task's actions read as one line with the button before
+   them: the stacked layout, with its empty first row and the gap above the decisions, put the
+   decisions lower than Close or View details. */
+.task-detail__footer,
+.task-board__card-footer,
+.task-list__actions-cell {
+    align-items: center;
+}
+
+.task-detail__footer .task-board__actions,
+.task-board__card-footer .task-board__actions,
+.task-list__actions-cell .task-board__actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.task-detail__footer .task-board__actions-row:empty,
+.task-board__card-footer .task-board__actions-row:empty,
+.task-list__actions-cell .task-board__actions-row:empty {
+    display: none;
+}
+
+.task-detail__footer .task-board__actions-row--decisions,
+.task-board__card-footer .task-board__actions-row--decisions,
+.task-list__actions-cell .task-board__actions-row--decisions {
+    margin-top: 0;
+}
+

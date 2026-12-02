@@ -178,7 +178,10 @@ export const REQUEST_ITEMS_ON_A_CARD = 5;
 // field the card reads off both.
 const TASK_TARGET_FIELDS = /* GraphQL */ `
     uuid
+    path
     displayName
+    isPage
+    nodeType
     typeName
     inPage
     locationPath
@@ -205,6 +208,9 @@ const TASK_CARD_FIELDS = /* GraphQL */ `
     possibleOutcomes
     description
     workflowSummary
+    workflowName
+    workflowStartedBy
+    workflowStartDate
     requestLanguage
     viewerRole
     candidateDisplayNames
@@ -306,8 +312,8 @@ export const RESUME_TASK_MUTATION = /* GraphQL */ `
 `;
 
 export const COMPLETE_TASK_MUTATION = /* GraphQL */ `
-    mutation CompleteTask($id: String!, $outcome: String!) {
-        completeTask(id: $id, outcome: $outcome) {
+    mutation CompleteTask($id: String!, $outcome: String!, $comment: String) {
+        completeTask(id: $id, outcome: $outcome, comment: $comment) {
             id
         }
     }
@@ -337,7 +343,13 @@ export type TaskRequestItemsQueryResult = {
 
 export type TaskTarget = {
     uuid: string;
+    // Where the content is, used to show each item under the page or item that contains it.
+    path: string;
     displayName: string;
+    // Shown with the page icon in the task modal, so editors spot the pages of a request.
+    isPage: boolean;
+    // The primary node type, used to leave translations and structural lists out of the dialog's tree.
+    nodeType: string;
     typeName: string;
     // Whether the content sits inside a page, which decides where its button goes: jContent listing
     // the page that holds it, or jContent listing the folder that holds it.
@@ -370,6 +382,10 @@ export type TaskBoardNode = {
     possibleOutcomes: string[];
     description: string | null;
     workflowSummary: string | null;
+    // The parts of the summary, for the task dialog's own sentence. Null like the summary.
+    workflowName: string | null;
+    workflowStartedBy: string | null;
+    workflowStartDate: string | null;
     // The language the publication was requested in ("en"), not the viewer's. Null without a
     // live request.
     requestLanguage: string | null;
