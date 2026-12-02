@@ -312,8 +312,8 @@ export const RESUME_TASK_MUTATION = /* GraphQL */ `
 `;
 
 export const COMPLETE_TASK_MUTATION = /* GraphQL */ `
-    mutation CompleteTask($id: String!, $outcome: String!) {
-        completeTask(id: $id, outcome: $outcome) {
+    mutation CompleteTask($id: String!, $outcome: String!, $comment: String) {
+        completeTask(id: $id, outcome: $outcome, comment: $comment) {
             id
         }
     }
