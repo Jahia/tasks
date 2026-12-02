@@ -165,7 +165,8 @@ function TaskCard({task, currentUserKey, canReviewAll, isBusy, canDrag, scope, g
 
     // The items themselves are in the modal: listed on the card, a request of dozens of items made
     // the card as long as the column. See TaskDetailModal.
-    const itemsSummary = taskItemsSummary(task);
+    // Not when the workflow summary is shown: it already says how many items are involved.
+    const itemsSummary = task.workflowSummary ? null : taskItemsSummary(task);
     const [isDetailOpen, setIsDetailOpen] = useState(false);
 
     return (
