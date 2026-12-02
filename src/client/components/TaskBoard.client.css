@@ -499,13 +499,15 @@
     color: var(--color-gray_dark);
 }
 
-.task-detail__item-name > span:first-of-type {
+/* By class, not by position: the fold control and the page icon come first in the row. */
+.task-detail__item-title {
+    min-width: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
 }
 
-.task-detail__item-name > span:last-of-type {
+.task-detail__item-type {
     flex: none;
     color: var(--color-gray_dark);
 }
