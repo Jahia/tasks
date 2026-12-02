@@ -2,10 +2,8 @@ import {useEffect, useMemo, useState} from 'react';
 import {Button, ChevronDown, ChevronRight, Chip, Edit, Input, Loader, Modal, ModalBody, ModalFooter, ModalHeader, Page, Typography, Visibility} from '@jahia/moonstone';
 import {callGraphQL} from '../lib/graphqlClient';
 import {CLOSED_STATE, TASK_REQUEST_ITEMS_QUERY} from './taskBoard.shared';
-import type {TaskBoardNode, TaskRequestItemsQueryResult, TaskScope, TaskTarget} from './taskBoard.shared';
+import type {TaskBoardNode, TaskRequestItemsQueryResult, TaskTarget} from './taskBoard.shared';
 import {
-    counterpartyLabel,
-    counterpartyName,
     descriptionWithoutPaths,
     dueTone,
     formatCreatedDate,
@@ -300,7 +298,6 @@ function TaskItemList({rows, isClosed, selectedUuid, onSelect, collapsed, onTogg
 
 type TaskDetailModalProps = {
     task: TaskBoardNode;
-    scope: TaskScope;
     currentUserKey: string;
     canReviewAll: boolean;
     isBusy: boolean;
@@ -315,7 +312,7 @@ type TaskDetailModalProps = {
  * Shared by the board card and the list row, which show only a summary of the items. A publication
  * request's full list is fetched when the modal opens (the card holds only its first items).
  */
-export default function TaskDetailModal({task, scope, currentUserKey, canReviewAll, isBusy, graphqlEndpoint, onAction, onClose}: Readonly<TaskDetailModalProps>) {
+export default function TaskDetailModal({task, currentUserKey, canReviewAll, isBusy, graphqlEndpoint, onAction, onClose}: Readonly<TaskDetailModalProps>) {
     const hasRequest = task.requestItemCount !== null && task.requestItemCount !== undefined;
     const isClosed = task.state === CLOSED_STATE;
     const [items, setItems] = useState<TaskTarget[] | null>(hasRequest ? null : task.targets);
@@ -411,7 +408,6 @@ export default function TaskDetailModal({task, scope, currentUserKey, canReviewA
 
     const count = taskItemCount(task);
     const unreadable = hasRequest && items ? count - items.length : 0;
-    const createdDate = formatCreatedDate(task.createdDate);
     const closedDate = formatCreatedDate(task.closedDate);
     const dueLabel = formatDueDate(task.dueDate);
     const tone = dueTone(task.dueDate);
@@ -430,14 +426,16 @@ export default function TaskDetailModal({task, scope, currentUserKey, canReviewA
                 </ModalHeader>
                 <ModalBody className={preview ? 'task-detail__layout' : 'task-detail__single'}>
                     <div className="task-detail__body">
-                    <Typography component="p" variant="caption" weight="light">
-                        {[
-                            `${counterpartyLabel(scope)}: ${counterpartyName(task, scope)}`,
-                            ...(createdDate ? [`Raised on ${createdDate}`] : []),
-                            ...(dueLabel && tone ? [tone === 'late' ? `Overdue since ${dueLabel}` : `Due ${dueLabel}`] : []),
-                            ...(closedDate ? [`Closed on ${closedDate}`] : [])
-                        ].join(' · ')}
-                    </Typography>
+                    {/* Who raised the task and when are on the card and the row already; only the dates
+                        that still matter for the decision are repeated here. */}
+                    {((dueLabel && tone) || closedDate) && (
+                        <Typography component="p" variant="caption" weight="light" data-sel-role="task-detail-dates">
+                            {[
+                                ...(dueLabel && tone ? [tone === 'late' ? `Overdue since ${dueLabel}` : `Due ${dueLabel}`] : []),
+                                ...(closedDate ? [`Closed on ${closedDate}`] : [])
+                            ].join(' · ')}
+                        </Typography>
+                    )}
                     {targetTitle && task.targetNode?.url && (
                         <a className="task-board__target-link" href={task.targetNode.url} target="_blank" rel="noopener noreferrer">
                             {targetTitle}
@@ -459,9 +457,6 @@ export default function TaskDetailModal({task, scope, currentUserKey, canReviewA
                     )}
                     {count > 0 && (
                         <div className="task-detail__items-header">
-                            <Typography component="p" variant="body" weight="semiBold">
-                                {`${hasRequest ? 'In this request' : 'Items'} (${tree ? tree.length : count})`}
-                            </Typography>
                             {foldable.length > 0 && !term && (
                                 <Button
                                     size="small"
@@ -524,7 +519,14 @@ export default function TaskDetailModal({task, scope, currentUserKey, canReviewA
                     )}
                 </ModalBody>
                 <ModalFooter className="task-detail__footer">
-                    <Button label="Close" variant="ghost" data-sel-role="task-detail-close" onClick={onClose}/>
+                    {/* The decision needs a started task, as in the released module: say so rather
+                        than leave the reviewer looking for Accept and Reject. */}
+                    {task.taskType === 'jnt:workflowTask' && task.state === 'active' && task.possibleOutcomes.length > 0 && (
+                        <Typography variant="caption" weight="light" className="task-detail__hint" data-sel-role="task-decision-hint">
+                            Start the task to accept or reject it.
+                        </Typography>
+                    )}
+                    <Button label="Close" variant="ghost" size="small" data-sel-role="task-detail-close" onClick={onClose}/>
                     <TaskActions
                         task={task}
                         currentUserKey={currentUserKey}

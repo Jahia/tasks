@@ -263,7 +263,6 @@ function TaskCard({task, currentUserKey, canReviewAll, isBusy, canDrag, scope, g
             {isDetailOpen && (
                 <TaskDetailModal
                     task={task}
-                    scope={scope}
                     currentUserKey={currentUserKey}
                     canReviewAll={canReviewAll}
                     isBusy={isBusy}

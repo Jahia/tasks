@@ -223,7 +223,8 @@ export default function TaskListTable({
             // The key switches with the column so the header sorts on what it is showing.
             key: scope === 'createdByMe' ? 'owner' : 'creator',
             label: counterpartyLabel(scope),
-            width: '180px',
+            // Account names ("pam") and "Unassigned" fit; the space goes to the Actions column.
+            width: '130px',
             isSortable: true,
             render: ({data}) => (
                 <Typography variant="body">{counterpartyName(data, scope)}</Typography>
@@ -232,7 +233,8 @@ export default function TaskListTable({
         {
             key: 'state',
             label: 'State',
-            width: '120px',
+            // The widest chip, "Cancelled", and no more.
+            width: '104px',
             isSortable: true,
             render: ({data}) => (
                 <Chip label={stateLabel(data.state)} color={STATE_CHIP_COLOR[data.state ?? ''] ?? 'default'}/>
@@ -243,7 +245,7 @@ export default function TaskListTable({
             label: 'Actions',
             // The board's cards show these as a row of buttons and so does this cell, so it needs
             // room for the widest set (Start / Unassign / Refuse / Close) rather than one icon.
-            width: '320px',
+            width: '420px',
             render: ({data}) => (
                 <div className="task-list__actions-cell">
                     <Button
@@ -303,7 +305,6 @@ export default function TaskListTable({
             {detailTask && (
                 <TaskDetailModal
                     task={detailTask}
-                    scope={scope}
                     currentUserKey={currentUserKey}
                     canReviewAll={canReviewAll}
                     isBusy={busyTaskId === detailTask.id}

@@ -644,3 +644,75 @@
     max-width: 100%;
 }
 
+/* The confirmation before a decision. */
+.task-decision__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-small);
+}
+
+.task-decision__body p {
+    margin: 0;
+}
+
+.task-decision__footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--spacing-small);
+}
+
+/* Pushed to the left of the dialog's footer, away from its buttons. */
+.task-detail__hint {
+    margin-right: auto;
+}
+
+/* With no heading in it, the filter takes the free width and the fold button sits after it. */
+.task-detail__items-header > :not(button) {
+    flex: 1 1 auto;
+}
+
+.task-detail__items-header > button {
+    order: 1;
+}
+
+/* Less air between the title and the sentence under it: Moonstone pads its header on every side,
+   and the body adds its own top padding on top of that. */
+.task-detail__header.task-detail__header {
+    padding-bottom: var(--spacing-nano);
+}
+
+.moonstone-modalBody.task-detail__body,
+.task-detail__layout.task-detail__layout,
+.task-detail__single.task-detail__single {
+    padding-top: 0;
+}
+
+/* In the dialog's footer and the card's, the task's actions read as one line with the button before
+   them: the stacked layout, with its empty first row and the gap above the decisions, put the
+   decisions lower than Close or View details. */
+.task-detail__footer,
+.task-board__card-footer,
+.task-list__actions-cell {
+    align-items: center;
+}
+
+.task-detail__footer .task-board__actions,
+.task-board__card-footer .task-board__actions,
+.task-list__actions-cell .task-board__actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.task-detail__footer .task-board__actions-row:empty,
+.task-board__card-footer .task-board__actions-row:empty,
+.task-list__actions-cell .task-board__actions-row:empty {
+    display: none;
+}
+
+.task-detail__footer .task-board__actions-row--decisions,
+.task-board__card-footer .task-board__actions-row--decisions,
+.task-list__actions-cell .task-board__actions-row--decisions {
+    margin-top: 0;
+}
+
