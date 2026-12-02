@@ -113,6 +113,17 @@ public class GqlTaskTarget {
         }
     }
 
+    @GraphQLField
+    @GraphQLName("isPage")
+    @GraphQLDescription("True when the target is a page (jnt:page)")
+    public boolean isPage() {
+        try {
+            return node.isNodeType("jnt:page");
+        } catch (RepositoryException e) {
+            throw new TaskGraphQLException("Unable to read the target's content type", e);
+        }
+    }
+
     /**
      * Whether this content lives inside a page, which decides where "edit" should take somebody.
      *

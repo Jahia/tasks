@@ -178,7 +178,9 @@ export const REQUEST_ITEMS_ON_A_CARD = 5;
 // field the card reads off both.
 const TASK_TARGET_FIELDS = /* GraphQL */ `
     uuid
+    path
     displayName
+    isPage
     typeName
     inPage
     locationPath
@@ -337,7 +339,11 @@ export type TaskRequestItemsQueryResult = {
 
 export type TaskTarget = {
     uuid: string;
+    // Where the content is, used to show each item under the page or item that contains it.
+    path: string;
     displayName: string;
+    // Shown with the page icon in the task modal, so editors spot the pages of a request.
+    isPage: boolean;
     typeName: string;
     // Whether the content sits inside a page, which decides where its button goes: jContent listing
     // the page that holds it, or jContent listing the folder that holds it.

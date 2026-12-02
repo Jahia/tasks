@@ -268,10 +268,7 @@
 .task-board__card--closed .task-board__title,
 .task-board__card--closed .task-board__meta,
 .task-board__card--closed .task-board__summary,
-.task-board__card--closed .task-board__targets,
-/* The target's type, which has a colour of its own on a live card (further down) and would
-   otherwise keep it here - a directly-set colour beats an inherited one however faint. */
-.task-board__card--closed .task-board__target > span:nth-child(2) {
+.task-board__card--closed .task-board__items-summary {
     color: var(--color-gray, #7a7f88);
 }
 
@@ -331,34 +328,10 @@
     color: var(--color-danger_dark, #c1272d);
 }
 
-/*
- * What the task is about: one row per referenced node, each naming the content and its type with a
- * button that lands on it. A list rather than a paragraph because it is a list - most tasks raised
- * from the Content Types accordion point at several records.
- */
-/*
- * The line that says the list below is a publication request's contents rather than the task's
- * own target. Quiet, because it is a label for the rows and not a second title: the rows are what
- * the reviewer reads.
- */
-.task-board__targets-heading {
-    margin: 0;
-    color: var(--color-gray, #7a7f88);
-}
-
 /* What the list could not say by itself: the items the viewer is not allowed to open. */
 .task-board__targets-note {
     margin: 0;
     color: var(--color-gray, #7a7f88);
-}
-
-.task-board__targets {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-nano);
-    margin: 0;
-    padding: 0;
-    list-style: none;
 }
 
 .task-board__target {
@@ -397,4 +370,148 @@
    visually separated from the routine task-management actions above (Unassign/Suspend/Preview). */
 .task-board__actions-row--decisions {
     margin-top: var(--spacing-small);
+}
+
+/* At most two lines on a card; the whole text is in the task modal. */
+.task-board__summary {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+/* How many items the task covers, in place of the list of them (see TaskDetailModal). */
+.task-board__items-summary {
+    margin: 0;
+    color: var(--color-gray_dark);
+}
+
+.task-board__card-footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--spacing-small);
+}
+
+/* One line in the list: the row is one task among many, the modal has the rest. */
+/* Each line of the Task cell is cut rather than wrapped: DataTable rows have a fixed height, and a
+   wrapped line runs into the next row. */
+.task-list__task-cell {
+    min-width: 0;
+    width: 100%;
+}
+
+.task-list__ellipsis {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.task-list__actions-cell {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--spacing-nano);
+}
+
+/* The task modal. Only the item list scrolls, so the task and its actions stay in view. */
+.task-detail__chips {
+    display: flex;
+    gap: var(--spacing-small);
+}
+
+.task-detail__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-small);
+    min-height: 0;
+}
+
+.task-detail__body p {
+    margin: 0;
+}
+
+.task-detail__description {
+    white-space: pre-line;
+}
+
+.task-detail__items-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-medium);
+    padding-top: var(--spacing-small);
+    border-top: 1px solid var(--color-gray_light40);
+}
+
+.task-detail__items {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    max-height: 50vh;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-y: auto;
+}
+
+.task-detail__footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: var(--spacing-small);
+}
+
+/* One row per item: name and type, then the Preview and Edit slots, always at the same place. */
+.task-detail__item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 32px 32px;
+    align-items: center;
+    gap: var(--spacing-nano);
+    min-height: 36px;
+    padding-right: var(--spacing-nano);
+    border-bottom: 1px solid var(--color-gray_light40);
+}
+
+.task-detail__item-name {
+    display: flex;
+    align-items: baseline;
+    gap: var(--spacing-small);
+    min-width: 0;
+}
+
+.task-detail__item-name > .task-detail__page-icon {
+    flex: none;
+    align-self: center;
+    color: var(--color-gray_dark);
+}
+
+.task-detail__item-name > span:first-of-type {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.task-detail__item-name > span:last-of-type {
+    flex: none;
+    color: var(--color-gray_dark);
+}
+
+/* A contained item: a short connector before its name says which row above it belongs to. */
+.task-detail__item--child .task-detail__item-name::before {
+    content: '';
+    flex: none;
+    align-self: center;
+    width: 10px;
+    height: 10px;
+    margin-top: -8px;
+    border-bottom: 1px solid var(--color-gray_light);
+    border-left: 1px solid var(--color-gray_light);
+}
+
+.task-detail__item-action {
+    display: flex;
+    justify-content: center;
 }
