@@ -16,6 +16,7 @@ import {
     TaskActions,
     TaskKindIcon
 } from './taskPresentation.client';
+import {useTaskPreview} from './taskPreview.context';
 
 /** The items a task covers: the whole publication request for a workflow task, its targets otherwise. */
 export function taskItemCount(task: TaskBoardNode): number {
@@ -186,12 +187,15 @@ function requestSentence(task: TaskBoardNode, rows: TreeRow[]): {main: string; d
 type TaskItemListProps = {
     rows: TreeRow[];
     isClosed: boolean;
+    selectedUuid: string | null;
+    /** Absent when jContent lends no side panel: the names are then plain text. */
+    onSelect?: (item: TaskTarget) => void;
     collapsed: Set<string>;
     /** Absent while a filter is applied: every match is shown, so there is nothing to fold. */
     onToggle?: (path: string) => void;
 };
 
-function TaskItemList({rows, isClosed, collapsed, onToggle}: Readonly<TaskItemListProps>) {
+function TaskItemList({rows, isClosed, selectedUuid, onSelect, collapsed, onToggle}: Readonly<TaskItemListProps>) {
     const language = jcontentLanguage();
     return (
         <ul className="task-detail__items">
@@ -200,7 +204,7 @@ function TaskItemList({rows, isClosed, collapsed, onToggle}: Readonly<TaskItemLi
                 return (
                     <li
                         key={target.uuid}
-                        className={`task-detail__item${depth > 0 ? ' task-detail__item--child' : ''}`}
+                        className={`task-detail__item${depth > 0 ? ' task-detail__item--child' : ''}${target.uuid === selectedUuid ? ' task-detail__item--selected' : ''}`}
                         style={{paddingLeft: `calc(${depth} * var(--spacing-large))`}}
                         data-sel-depth={depth}
                     >
@@ -218,15 +222,32 @@ function TaskItemList({rows, isClosed, collapsed, onToggle}: Readonly<TaskItemLi
                                 </button>
                             ) : <span className="task-detail__toggle-spacer"/>}
                             {target.isPage && <Page className="task-detail__page-icon" size="small" aria-hidden="true" data-sel-role="target-page-icon"/>}
-                            <Typography
-                                component="span"
-                                weight={depth === 0 ? 'semiBold' : 'default'}
-                                variant="body"
-                                className="task-detail__item-title"
-                                title={target.displayName}
-                            >
-                                {shortName(target.displayName)}
-                            </Typography>
+                            {/* The name shows the item in jContent's side panel; the eye icon still
+                                opens the whole page in a new tab. */}
+                            {onSelect ? (
+                                <button
+                                    type="button"
+                                    className="task-detail__item-link"
+                                    title={target.displayName}
+                                    aria-pressed={target.uuid === selectedUuid}
+                                    data-sel-role="target-show-preview"
+                                    onClick={() => onSelect(target)}
+                                >
+                                    <Typography component="span" weight={depth === 0 ? 'semiBold' : 'default'} variant="body">
+                                        {shortName(target.displayName)}
+                                    </Typography>
+                                </button>
+                            ) : (
+                                <Typography
+                                    component="span"
+                                    weight={depth === 0 ? 'semiBold' : 'default'}
+                                    variant="body"
+                                    className="task-detail__item-title"
+                                    title={target.displayName}
+                                >
+                                    {shortName(target.displayName)}
+                                </Typography>
+                            )}
                             <Typography component="span" variant="caption" weight="light" className="task-detail__item-type">
                                 {target.isPage ?
                                     `${target.typeName} · ${componentCount} ${componentCount === 1 ? 'component' : 'components'}` :
@@ -297,6 +318,48 @@ export default function TaskDetailModal({task, currentUserKey, canReviewAll, isB
     const [items, setItems] = useState<TaskTarget[] | null>(hasRequest ? null : task.targets);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [filter, setFilter] = useState('');
+    const preview = useTaskPreview();
+    const [selected, setSelected] = useState<TaskTarget | null>(null);
+    const [panelNode, setPanelNode] = useState<unknown>(null);
+    const [panelError, setPanelError] = useState<string | null>(null);
+
+    // The panel's selection lives in the shell's store: follow it, so its own close button clears
+    // the highlighted row, and close it when the dialog goes.
+    useEffect(() => {
+        if (!preview) {
+            return undefined;
+        }
+
+        const unsubscribe = preview.subscribe(path => {
+            if (path === null) {
+                setSelected(null);
+                setPanelNode(null);
+            }
+        });
+        return () => {
+            unsubscribe();
+            preview.select(null);
+        };
+    }, [preview]);
+
+    const showInPanel = (item: TaskTarget) => {
+        if (!preview) {
+            return;
+        }
+
+        setSelected(item);
+        setPanelError(null);
+        callGraphQL<{jcr: {nodeByPath: unknown}}>(
+            graphqlEndpoint,
+            `query TaskPreviewNode($path: String!) { jcr(workspace: EDIT) { nodeByPath(path: $path) { ...ContentSidePanelNode } } } ${preview.nodeFragment}`,
+            {path: item.path}
+        )
+            .then(data => {
+                setPanelNode(data.jcr.nodeByPath);
+                preview.select(item.path);
+            })
+            .catch(error => setPanelError(error instanceof Error ? error.message : String(error)));
+    };
 
     useEffect(() => {
         if (!hasRequest) {
@@ -352,7 +415,7 @@ export default function TaskDetailModal({task, currentUserKey, canReviewAll, isB
     const targetTitle = task.targetNode?.property?.value;
 
     return (
-        <Modal isOpen size="large" data-sel-role="task-detail" onOpenChange={isOpen => !isOpen && onClose()}>
+        <Modal isOpen size={preview ? 'full' : 'large'} data-sel-role="task-detail" onOpenChange={isOpen => !isOpen && onClose()}>
             <>
                 <ModalHeader title={task.title ?? 'Untitled task'} className="task-detail__header">
                     <div className="task-detail__chips">
@@ -361,7 +424,8 @@ export default function TaskDetailModal({task, currentUserKey, canReviewAll, isB
                         {task.requestLanguage && <Chip label={task.requestLanguage.toUpperCase()} color="reassuring"/>}
                     </div>
                 </ModalHeader>
-                <ModalBody className="task-detail__body">
+                <ModalBody className={preview ? 'task-detail__layout' : 'task-detail__single'}>
+                    <div className="task-detail__body">
                     {/* Who raised the task and when are on the card and the row already; only the dates
                         that still matter for the decision are repeated here. */}
                     {((dueLabel && tone) || closedDate) && (
@@ -418,7 +482,16 @@ export default function TaskDetailModal({task, currentUserKey, canReviewAll, isB
                         </Typography>
                     )}
                     {!shown && !loadError && <Loader size="small"/>}
-                    {shown && shown.length > 0 && <TaskItemList rows={shown} isClosed={isClosed} collapsed={folded} onToggle={term ? undefined : toggle}/>}
+                    {shown && shown.length > 0 && (
+                        <TaskItemList
+                            rows={shown}
+                            isClosed={isClosed}
+                            selectedUuid={selected?.uuid ?? null}
+                            collapsed={folded}
+                            onSelect={preview ? showInPanel : undefined}
+                            onToggle={term ? undefined : toggle}
+                        />
+                    )}
                     {shown && shown.length === 0 && filter && (
                         <Typography component="p" variant="caption" weight="light">No item matches this filter.</Typography>
                     )}
@@ -428,6 +501,21 @@ export default function TaskDetailModal({task, currentUserKey, canReviewAll, isB
                         <Typography component="p" variant="caption" weight="light" className="task-board__targets-note">
                             {`${unreadable} of the ${count} items in this request are not yours to open`}
                         </Typography>
+                    )}
+                    </div>
+                    {preview && (
+                        <div className="task-detail__panel" data-sel-role="task-item-preview" data-sel-path={selected?.path ?? ''}>
+                            {panelError && (
+                                <Typography component="p" variant="caption" className="task-board__targets-note">
+                                    {`Could not load this item: ${panelError}`}
+                                </Typography>
+                            )}
+                            {panelNode ? <preview.Panel node={panelNode}/> : !panelError && (
+                                <Typography variant="body" weight="light" className="task-detail__panel-empty">
+                                    Click the name of an item to preview it here.
+                                </Typography>
+                            )}
+                        </div>
                     )}
                 </ModalBody>
                 <ModalFooter className="task-detail__footer">

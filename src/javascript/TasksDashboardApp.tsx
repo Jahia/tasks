@@ -4,6 +4,8 @@ import TaskBoard, {DEFAULT_PAGE_SIZE} from '../client/components/TaskBoard.clien
 import {callGraphQL} from '../client/lib/graphqlClient';
 import {INITIAL_TASK_BOARD_QUERY, initialBoardVariables} from '../client/components/taskBoard.shared';
 import type {InitialTaskBoardQueryResult} from '../client/components/taskBoard.shared';
+import {TaskPreviewContext} from '../client/components/taskPreview.context';
+import type {TaskPreview} from '../client/components/taskPreview.context';
 
 // Must match TaskBoard's own itemsPerPage default -- otherwise the first page fetched here
 // (before TaskBoard's itemsPerPage state exists) would disagree with the page size TaskBoard
@@ -23,6 +25,71 @@ type ShellI18n = {
 const shellI18n = (): ShellI18n | undefined =>
     (globalThis as unknown as {jahia?: {i18n?: ShellI18n}}).jahia?.i18n;
 
+/**
+ * The fragment text with each fragment defined once. jContent's fragment embeds the ones it spreads,
+ * and two of them embed NodeCacheRequiredFields, which GraphQL rejects as a duplicate definition.
+ */
+function withUniqueFragments(source: string): string {
+    const seen = new Set<string>();
+    return source
+        .split(/(?=\bfragment\s+\w+\s+on\s)/)
+        .filter(definition => {
+            const name = /^fragment\s+(\w+)/.exec(definition.trim())?.[1];
+            if (!name) {
+                return definition.trim().length > 0;
+            }
+
+            if (seen.has(name)) {
+                return false;
+            }
+
+            seen.add(name);
+            return true;
+        })
+        .join('\n');
+}
+
+type ShellStore = {
+    dispatch: (action: unknown) => unknown;
+    getState: () => {jcontent?: {sidePanelSelection?: string | null}};
+    subscribe: (listener: () => void) => () => void;
+};
+
+/**
+ * jContent's side panel, loaded from its remote on demand, or null when this jContent does not
+ * export it (before 3.8.0) or the remote cannot be loaded. Its selection lives in the shell's redux
+ * store, which jContent itself reaches through window.jahia.reduxStore.
+ */
+async function loadTaskPreview(): Promise<TaskPreview | null> {
+    try {
+        const jcontent = await import('@jahia/jcontent');
+        const store = (globalThis as unknown as {jahia?: {reduxStore?: ShellStore}}).jahia?.reduxStore;
+        const fragment = jcontent.ContentSidePanelNodeFragment?.loc?.source.body;
+        const {ContentSidePanel, cmSetSidePanelSelection} = jcontent;
+        if (!ContentSidePanel || !cmSetSidePanelSelection || !fragment || !store) {
+            return null;
+        }
+
+        return {
+            Panel: ContentSidePanel,
+            nodeFragment: withUniqueFragments(fragment),
+            select: path => store.dispatch(cmSetSidePanelSelection(path)),
+            subscribe: listener => {
+                let last = store.getState().jcontent?.sidePanelSelection ?? null;
+                return store.subscribe(() => {
+                    const current = store.getState().jcontent?.sidePanelSelection ?? null;
+                    if (current !== last) {
+                        last = current;
+                        listener(current);
+                    }
+                });
+            }
+        };
+    } catch {
+        return null;
+    }
+}
+
 type LoadState =
     | {status: 'loading'}
     | {status: 'error'; message: string}
@@ -38,6 +105,15 @@ type LoadState =
  */
 export function TasksDashboardApp() {
     const [state, setState] = useState<LoadState>({status: 'loading'});
+    const [preview, setPreview] = useState<TaskPreview | null>(null);
+
+    useEffect(() => {
+        let cancelled = false;
+        loadTaskPreview().then(loaded => !cancelled && setPreview(loaded));
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     useEffect(() => {
         let cancelled = false;
@@ -73,12 +149,14 @@ export function TasksDashboardApp() {
     }
 
     return (
-        <TaskBoard
-            title={state.title}
-            initialColumns={state.data}
-            graphqlEndpoint={GRAPHQL_ENDPOINT}
-            currentUserKey={state.data.taskBoardCurrentUserKey}
-            canReviewAll={state.data.taskBoardCanReviewAll}
-        />
+        <TaskPreviewContext.Provider value={preview}>
+            <TaskBoard
+                title={state.title}
+                initialColumns={state.data}
+                graphqlEndpoint={GRAPHQL_ENDPOINT}
+                currentUserKey={state.data.taskBoardCurrentUserKey}
+                canReviewAll={state.data.taskBoardCanReviewAll}
+            />
+        </TaskPreviewContext.Provider>
     );
 }
