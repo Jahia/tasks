@@ -449,7 +449,8 @@
     display: flex;
     flex-direction: column;
     gap: 0;
-    max-height: 50vh;
+    flex: 1 1 auto;
+    min-height: 0;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -488,6 +489,25 @@
     color: var(--color-gray_dark);
 }
 
+.task-detail__item-link {
+    min-width: 0;
+    overflow: hidden;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+.task-detail__item-link:hover > span,
+.task-detail__item-link:focus-visible > span {
+    text-decoration: underline;
+}
+
 .task-detail__item-name > span:first-of-type {
     overflow: hidden;
     white-space: nowrap;
@@ -515,3 +535,47 @@
     display: flex;
     justify-content: center;
 }
+
+/* The task on the left, jContent's side panel on the right: it sits in a flex row and sizes itself
+   (flex: 0 0 600px). Each side scrolls on its own. */
+.task-detail__layout {
+    display: flex;
+    gap: var(--spacing-large);
+    min-height: 0;
+    overflow: hidden;
+}
+
+.task-detail__layout > .task-detail__body {
+    flex: 1 1 auto;
+    min-width: 360px;
+    overflow: hidden;
+}
+
+.task-detail__single > .task-detail__body {
+    max-height: 70vh;
+}
+
+.task-detail__item--selected {
+    background-color: var(--color-accent_light40, #e6f6fd);
+}
+
+.task-detail__item-label {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.task-detail__panel {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    min-width: 600px;
+    min-height: 0;
+}
+
+.task-detail__panel-empty {
+    margin: auto;
+    padding: var(--spacing-large);
+}
+

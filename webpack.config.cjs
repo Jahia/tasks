@@ -56,6 +56,8 @@ module.exports = (env, argv) => {
                 },
                 remotes: {
                     '@jahia/jahia-ui-root': 'appShell.remotes.jahiaUi',
+                    // jContent's side panel, for the preview in the task dialog (TasksDashboardApp).
+                    '@jahia/jcontent': 'appShell.remotes.jcontent',
                     '@jahia/app-shell': 'appShellRemote'
                 },
                 shared
