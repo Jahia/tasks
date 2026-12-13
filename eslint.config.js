@@ -1,0 +1,29 @@
+import js from '@eslint/js';
+import tseslint from 'typescript-eslint';
+
+export default tseslint.config(
+    // node_modules/** is ignored by ESLint's own defaults; node/** is not --
+    // it's frontend-maven-plugin's locally-provisioned Node/Yarn distribution
+    // (created by the "install node and yarn" execution), which ships its own
+    // unlinted vendor JS (yarn's bin/lib files) directly under the project root.
+    // src/main/** is the Java module's own tree (compiled resources, legacy
+    // JSP-era assets like javascript/tasks.js) -- not part of this lint's target.
+    // tests/** is its own package (own package.json/tsconfig, Cypress globals this
+    // config doesn't declare) -- a separate toolchain boundary, same reasoning as
+    // src/main/**, not something this build's lint step should reach into.
+    // webpack.*.cjs are Node/CommonJS build tooling (require/module/__dirname),
+    // not app source -- same toolchain-boundary reasoning, not TS/ESM like src/**.
+    {ignores: ['dist/**', 'node/**', 'src/main/**', 'target/**', 'tests/**', 'webpack.*.cjs']},
+    js.configs.recommended,
+    tseslint.configs.recommended,
+    {
+        files: ['src/**/*.{ts,tsx}'],
+        languageOptions: {
+            ecmaVersion: 2022,
+            sourceType: 'module',
+            parserOptions: {
+                ecmaFeatures: {jsx: true}
+            }
+        }
+    }
+);

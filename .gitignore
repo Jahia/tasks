@@ -1,6 +1,16 @@
 /.idea
 *.iml
+.vscode
 target
 .DS_Store
 /.classpath
 /.project
+node
+node_modules
+dist
+src/main/resources/javascript/apps
+*.tgz
+yarn-error.log
+gc-*.log
+os-container-pagesize-*.log
+safepoints-*.log

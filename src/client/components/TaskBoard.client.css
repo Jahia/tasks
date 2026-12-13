@@ -1,0 +1,400 @@
+/* Plain (non-CSS-modules) stylesheet, imported for its side effect only: this component is
+   bundled by both Vite (SSR view) and webpack (admin-dashboard tile), which disagree on
+   CSS-modules export shape (named vs. default) -- a side-effect-only import behaves identically
+   under both, so class names here are hand-prefixed instead to avoid collisions.
+
+   Uses Moonstone's own spacing tokens (not fixed px values) so this keeps matching the rest of
+   the Jahia admin UI if Moonstone's scale ever changes, instead of drifting out of sync with it. */
+.task-board__content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-medium);
+    padding: var(--spacing-medium);
+
+    /* Jahia's dashboard shell has no scroll container anywhere above this component (body
+       itself is overflow:hidden) -- every adminRoute tile is expected to supply its own
+       scroll region, the same way the built-in Home tile does (HomeScreen.scss .root).
+       Without min-height:0 the flex item can't shrink below its content size, so overflow-y
+       would never actually trigger. */
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+/* The count and the three list badges, which read as one sentence: "5 task(s), assigned to me". */
+.task-board__scopes {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--spacing-small);
+}
+
+/* A real button rather than a Chip: this is a control, and a Chip is a div - no keyboard focus,
+   no pressed state. The pill look is Chip's, so the two still read as the same kind of object. */
+.task-board__scope {
+    padding: 2px var(--spacing-small);
+    border: 1px solid var(--color-gray_light);
+    border-radius: 12px;
+    background-color: transparent;
+    color: var(--color-gray_dark);
+    font: inherit;
+    font-size: var(--fontSize-caption, 12px);
+    cursor: pointer;
+}
+
+.task-board__scope:hover {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+}
+
+/* Filled rather than merely outlined: which list is showing has to be readable at a glance from
+   across the toolbar, and a border-colour change alone is not. */
+.task-board__scope--selected {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent);
+    color: var(--color-light);
+}
+
+.task-board__scope--selected:hover {
+    color: var(--color-light);
+}
+
+/* How many open tasks the list holds, so a list that is not showing can still say it has some. */
+.task-board__scope-count {
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 8px;
+    background-color: rgba(0, 0, 0, 0.08);
+    font-weight: 600;
+}
+
+.task-board__scope--selected .task-board__scope-count {
+    background-color: rgba(255, 255, 255, 0.25);
+}
+
+/* Header's toolbar slot is a single row, so these wrap rather than overflow it when the window
+   is narrow and the sort control is showing. */
+.task-board__toolbar-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--spacing-small);
+}
+
+.task-board__sort {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-nano, 2px);
+}
+
+/* Narrower than the 260px it had in the full-width toolbar below the header: in the header slot
+   it shares one row with the sort and view controls. */
+.task-board__search-input {
+    width: 200px;
+}
+
+/* --- List view ------------------------------------------------------------------------------ */
+
+.task-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-medium);
+    /* The table scrolls sideways rather than crushing its fixed columns: the six fixed widths plus
+       a readable Task column do not fit a narrow window, and squeezing them wraps every cell. */
+    overflow-x: auto;
+}
+
+/* Stacked, not inline: a task's title and the line under it are one piece of information about
+   one task, and a long workflow summary beside the title would push the other columns out. */
+.task-list__task-cell,
+.task-list__due-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    /* Left, against DataTable's own vertical centring: a two-line cell beside one-line cells reads
+       as ragged when both are centred. */
+    align-items: flex-start;
+}
+
+
+.task-board__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-medium);
+}
+
+/*
+ * The board proper: the three columns of BOARD_COLUMNS, each scrolling on its own so a hundred
+ * closed tasks in one of them cannot push the other two off the screen. minmax(0, 1fr) rather than
+ * plain 1fr - a grid track's automatic minimum is its content, and a long unbroken task title
+ * would otherwise widen its column and squeeze the others.
+ */
+.task-board__columns {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--spacing-medium);
+    /* Fills what the toolbar leaves; min-height:0 is what lets the bodies inside scroll instead of
+       growing the page (the same reason .task-board__content needs it). */
+    flex: 1 1 0;
+    min-height: 0;
+}
+
+.task-board__column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-small);
+    min-width: 0;
+    padding: var(--spacing-small);
+    border-radius: 4px;
+    /* A faint ground, so a white card reads as an object sitting in a column. Lighter than the
+       closed card's own grey, which has to stay distinguishable from the column behind it. */
+    background-color: var(--color-gray_light20, #dadada33);
+    /* Drawn on both drop states so the outline does not change the column's size when it appears. */
+    outline: 1px dashed transparent;
+}
+
+.task-board__column-header {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-small);
+    padding: 0 var(--spacing-nano);
+}
+
+.task-board__column-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-small);
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.task-board__column-empty {
+    padding: var(--spacing-small) var(--spacing-nano);
+}
+
+/*
+ * While a card is in hand. Only ever applied to a column the card is NOT already in: a drop back
+ * where it started is nothing to do, and lifting that column would promise a move.
+ */
+.task-board__column--open {
+    outline-color: var(--color-accent, #00a0e3);
+}
+
+.task-board__column--blocked {
+    opacity: 0.55;
+}
+
+/* The one actually under the pointer: solid rather than dashed, and tinted. */
+.task-board__column--open.task-board__column--over {
+    outline-style: solid;
+    background-color: var(--color-accent_light20, #63d1ff33);
+}
+
+.task-board__card--draggable {
+    cursor: grab;
+}
+
+.task-board__card--draggable:active {
+    cursor: grabbing;
+}
+
+.task-board__card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-small);
+    padding: var(--spacing-medium);
+
+    border: 1px solid var(--color-gray_light);
+    border-radius: 4px;
+    background-color: var(--color-white);
+}
+
+/*
+ * A card with a deadline worth acting on, in two steps.
+ *
+ * The stripe down the left edge is an INSET SHADOW rather than a thicker left border: a border
+ * that grows from 1px to 4px moves everything on the card 3px right, so a column of cards would
+ * no longer line up as one object the moment one of them came due.
+ *
+ * Both grounds are the "_plain" variants, which are opaque. The translucent 20% ones would let
+ * the column's own grey through and come out muddier in the Active column than in the Started
+ * one, for the same deadline.
+ */
+.task-board__card--due-soon {
+    border-color: var(--color-warning, #fb0);
+    background-color: var(--color-warning_plain20, #fff1cc);
+    box-shadow: inset 4px 0 0 var(--color-warning, #fb0);
+}
+
+/* Past due: the same idea turned up. Stronger tint, red rather than amber, a wider stripe, and
+   the one drop shadow anywhere on this board - it lifts the card off the column, which is the
+   difference between "look at this soon" and "this one is already late". */
+.task-board__card--due-late {
+    border-color: var(--color-danger, #f44053);
+    background-color: var(--color-danger_plain20, #fbd7db);
+    box-shadow:
+        inset 5px 0 0 var(--color-danger, #f44053),
+        0 2px 6px var(--color-danger40, #f4405366);
+}
+
+.task-board__card-header {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--spacing-small);
+}
+
+/*
+ * A closed task, which stays on the board (below every live one) as a record of what was done.
+ *
+ * It reads as a record rather than as work: the border goes, so the card sits IN the page instead
+ * of on it, the ground turns a faint grey, every piece of text mutes to one colour, and the title
+ * is struck through - the one signal that needs no legend. Nothing is hidden and nothing moves,
+ * so a closed card still lines up with the ones above it and can still be read.
+ *
+ * Every rule below is two classes deep, which is what lets it win against Moonstone's own
+ * single-class Typography colours without reaching for !important.
+ */
+.task-board__card--closed {
+    border-color: transparent;
+    background-color: var(--color-gray_light40, #dadada66);
+    /* Closed beats due, and says so here as well as in TaskCard's own guard: a closed card must
+       never keep a deadline stripe, and a rule that only wins by source order is one edit away
+       from not winning. */
+    box-shadow: none;
+}
+
+.task-board__card--closed .task-board__title,
+.task-board__card--closed .task-board__meta,
+.task-board__card--closed .task-board__summary,
+.task-board__card--closed .task-board__targets,
+/* The target's type, which has a colour of its own on a live card (further down) and would
+   otherwise keep it here - a directly-set colour beats an inherited one however faint. */
+.task-board__card--closed .task-board__target > span:nth-child(2) {
+    color: var(--color-gray, #7a7f88);
+}
+
+.task-board__card--closed .task-board__title {
+    text-decoration: line-through;
+}
+
+/*
+ * The due date loses its colour and its weight here. On a live card those say "act on this today";
+ * on a closed one the date is a fact about work already done, and a red "Due 27 September" under a
+ * finished task would be telling the reader to hurry up about something that is over.
+ */
+.task-board__card--closed .task-board__due {
+    color: var(--color-gray, #7a7f88);
+    font-weight: normal;
+}
+
+/* The linked target page's own title, shown beside the task title -- distinct from the rest of
+   the card's plain text, since it's the one piece of this header that's actually clickable. */
+.task-board__target-link {
+    color: var(--color-accent_dark120, var(--color-accent));
+    text-decoration: none;
+}
+
+.task-board__target-link:hover {
+    text-decoration: underline;
+}
+
+.task-board__meta,
+.task-board__due,
+.task-board__summary {
+    margin: 0;
+}
+
+/*
+ * The due date, coloured by how close it is: blue while there is time, orange inside a week, red
+ * once it has passed. Semi-bold rather than light like the line above it, because this is the one
+ * piece of card metadata that can demand action today.
+ *
+ * Moonstone's own semantic tokens, with a literal fallback each: these three colours mean
+ * "fine / soon / late" and should move with the theme rather than being picked here. The `--danger`
+ * and `--warning` families are the same ones the state chips draw from.
+ */
+.task-board__due {
+    font-weight: 600;
+}
+
+.task-board__due--ok {
+    color: var(--color-accent_dark, #00a0e3);
+}
+
+.task-board__due--soon {
+    color: var(--color-warning_dark, #b26a00);
+}
+
+.task-board__due--late {
+    color: var(--color-danger_dark, #c1272d);
+}
+
+/*
+ * What the task is about: one row per referenced node, each naming the content and its type with a
+ * button that lands on it. A list rather than a paragraph because it is a list - most tasks raised
+ * from the Content Types accordion point at several records.
+ */
+/*
+ * The line that says the list below is a publication request's contents rather than the task's
+ * own target. Quiet, because it is a label for the rows and not a second title: the rows are what
+ * the reviewer reads.
+ */
+.task-board__targets-heading {
+    margin: 0;
+    color: var(--color-gray, #7a7f88);
+}
+
+/* What the list could not say by itself: the items the viewer is not allowed to open. */
+.task-board__targets-note {
+    margin: 0;
+    color: var(--color-gray, #7a7f88);
+}
+
+.task-board__targets {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-nano);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.task-board__target {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    /* Enough to separate the name from its type without them reading as one phrase. */
+    gap: var(--spacing-small);
+    min-width: 0;
+}
+
+/* The type, second in the row: present for identification, not competing with the name. */
+.task-board__target > span:nth-child(2) {
+    color: var(--color-gray_dark);
+}
+
+/* The button sits at the end of the row rather than beside the name, so a column of them lines up
+   however long the names are. */
+.task-board__target > button {
+    margin-left: auto;
+}
+
+.task-board__actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-small);
+}
+
+.task-board__actions-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-small);
+}
+
+/* Extra spacing above the workflow-decision buttons (Reject publication/Publish), keeping them
+   visually separated from the routine task-management actions above (Unassign/Suspend/Preview). */
+.task-board__actions-row--decisions {
+    margin-top: var(--spacing-small);
+}
