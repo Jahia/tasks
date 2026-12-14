@@ -17,6 +17,6 @@ public class TaskGraphQLExtensionsProvider implements DXGraphQLExtensionsProvide
     public Collection<Class<?>> getExtensions() {
         return Arrays.asList(TaskBoardQueryExtensions.class, TaskBoardMutationExtensions.class,
                 TaskDataMutationExtensions.class, TaskListMutationExtensions.class,
-                WorkflowActivityQueryExtensions.class);
+                WorkflowActivityQueryExtensions.class, WorkflowDashboardQueryExtensions.class);
     }
 }

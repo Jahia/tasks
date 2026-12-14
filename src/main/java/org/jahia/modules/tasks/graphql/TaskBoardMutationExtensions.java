@@ -166,6 +166,49 @@ public final class TaskBoardMutationExtensions {
         return refreshed(session, id);
     }
 
+    @GraphQLField
+    @GraphQLDescription("Review a task in one action: assign it to yourself, start it and complete it with one of its "
+            + "declared outcomes. For an active or started task you are eligible for, as with assignTaskToMe")
+    public static GqlTaskBoard reviewTask(
+            @GraphQLName("id") @GraphQLNonNull String id,
+            @GraphQLName("outcome") @GraphQLNonNull String outcome,
+            @GraphQLName("comment") @GraphQLDescription("Optional note for the requester, added to the workflow's history before the step completes. Ignored on a plain task.") String comment) throws RepositoryException {
+        JCRSessionWrapper session = session();
+        JahiaUser user = TaskAuthorizationService.requireNonGuest(session);
+        JCRNodeWrapper task = loadTask(session, id);
+
+        String state = task.getPropertyAsString(PROPERTY_STATE);
+        if (!STATE_ACTIVE.equals(state) && !STATE_STARTED.equals(state)) {
+            throw new TaskGraphQLException("Only an active or started task can be reviewed");
+        }
+        TaskAuthorizationService authorizationService = TaskAuthorizationService.get();
+        if (!authorizationService.isOwnerOrCandidate(task, user)
+                && !authorizationService.canReviewAllTasks(session.getNode("/"))) {
+            throw new TaskGraphQLException("You are not eligible to review this task");
+        }
+        if (!GqlTaskBoard.readPossibleOutcomes(task).contains(outcome)) {
+            throw new TaskGraphQLException("\"" + outcome + "\" is not a valid outcome for this task");
+        }
+
+        // Two saves, as the board's own Assign -> Start -> Complete sequence makes: the assignment and
+        // the completion are separate rules in rules.drl, and the engine only accepts the completion
+        // of a task already assigned to the caller.
+        if (!authorizationService.isAssignee(task, user) || !STATE_STARTED.equals(state)) {
+            writeTask(user, id, t -> {
+                t.setProperty("assigneeUserKey", user.getUserKey());
+                t.setProperty(PROPERTY_STATE, STATE_STARTED);
+            });
+        }
+        if (comment != null && !comment.trim().isEmpty()) {
+            addWorkflowComment(task, comment.trim(), user);
+        }
+        writeTask(user, id, t -> {
+            t.setProperty("finalOutcome", outcome);
+            t.setProperty(PROPERTY_STATE, STATE_FINISHED);
+        });
+        return refreshed(session, id);
+    }
+
     /**
      * Adds a comment to the workflow behind a workflow task, the way jContent's own workflow dialog
      * does (WorkflowService#addComment with the process id, provider and user key). The task node
