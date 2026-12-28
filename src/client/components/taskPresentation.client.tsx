@@ -17,6 +17,7 @@ import {
     REFUSED_STATE,
     REFUSED_STATE_LABEL,
     RESUME_TASK_MUTATION,
+    REVIEW_TASK_MUTATION,
     UNASSIGN_TASK_MUTATION
 } from './taskBoard.shared';
 import type {TaskBoardNode, TaskScope, TaskTarget} from './taskBoard.shared';
@@ -350,8 +351,22 @@ export type TaskActionsProps = {
      * detail -- there is no per-item list to carry it, so it stays here.
      */
     offerPreview?: boolean;
+    /**
+     * Offer the decision straight away on a workflow task that is not started yet, through
+     * reviewTask, which assigns, starts and completes it in one call. The Workflows screen opens
+     * the modal for a reviewer who came to decide, not to manage the task.
+     */
+    directReview?: boolean;
     onAction: (mutation: string, variables: Record<string, unknown>) => void;
 };
+
+/** The decision buttons for a task's outcomes, Reject publication first whatever order the workflow lists them in. */
+function decisionActionsFor(task: TaskBoardNode, mutation: string): MenuAction[] {
+    return task.possibleOutcomes
+        .map(outcome => ({outcome, label: outcomeLabel(outcome)}))
+        .sort((a, b) => Number(a.label !== 'Reject publication') - Number(b.label !== 'Reject publication'))
+        .map(({outcome, label}) => ({label, mutation, variables: {id: task.id, outcome}}));
+}
 
 // Same state/ownership rules as before this component's redesign -- just rendered as visible,
 // always-on-screen buttons now instead of a 3-dot menu. TaskBoardMutationExtensions
@@ -413,7 +428,7 @@ function DecisionConfirm({task, action, onCancel, onConfirm}: Readonly<DecisionC
     );
 }
 
-export function TaskActions({task, currentUserKey, canReviewAll, isBusy, offerPreview = true, onAction}: Readonly<TaskActionsProps>) {
+export function TaskActions({task, currentUserKey, canReviewAll, isBusy, offerPreview = true, directReview = false, onAction}: Readonly<TaskActionsProps>) {
     const [pendingDecision, setPendingDecision] = useState<MenuAction | null>(null);
     const canAct = task.owner === currentUserKey || canReviewAll;
     // Closed is the end of the line: nothing can be started, refused, unassigned or closed again,
@@ -465,7 +480,9 @@ export function TaskActions({task, currentUserKey, canReviewAll, isBusy, offerPr
         variables: {id: task.id, state: REFUSED_STATE}
     };
 
-    if (task.state === 'active' && isUnassigned) {
+    if (directReview && !isPlainTask && (task.state === 'active' || task.state === 'started')) {
+        decisionActions.push(...decisionActionsFor(task, REVIEW_TASK_MUTATION));
+    } else if (task.state === 'active' && isUnassigned) {
         primaryActions.push({label: 'Assign to me', mutation: ASSIGN_TASK_TO_ME_MUTATION, variables: {id: task.id}});
     } else if (canAct && task.state === 'active') {
         // Assigned, not started yet.
@@ -487,14 +504,7 @@ export function TaskActions({task, currentUserKey, canReviewAll, isBusy, offerPr
             primaryActions.push(close);
         }
         showPreview = offerPreview;
-        // Reject publication before Publish, matching the requested layout order, regardless of
-        // the order possibleOutcomes happens to list them in (workflow-definition-specific).
-        const outcomes = task.possibleOutcomes
-            .map(outcome => ({outcome, label: outcomeLabel(outcome)}))
-            .sort((a, b) => Number(a.label !== 'Reject publication') - Number(b.label !== 'Reject publication'));
-        for (const {outcome, label} of outcomes) {
-            decisionActions.push({label, mutation: COMPLETE_TASK_MUTATION, variables: {id: task.id, outcome}});
-        }
+        decisionActions.push(...decisionActionsFor(task, COMPLETE_TASK_MUTATION));
     } else if (canAct && task.state === 'suspended') {
         primaryActions.push({label: 'Resume', mutation: RESUME_TASK_MUTATION, variables: {id: task.id}});
         // Closable from here too: a refused task that turns out to be done should not have to be

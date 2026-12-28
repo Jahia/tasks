@@ -1,5 +1,26 @@
 {
   "jnt_task": {
     "myTasks": "Mes tâches"
+  },
+  "workflows": {
+    "title": "Workflows",
+    "allSites": "Tous les sites",
+    "columns": {
+      "workflow": "Workflow",
+      "path": "Nœud de départ",
+      "startedOn": "Démarré le",
+      "startedBy": "Par",
+      "actions": "Actions"
+    },
+    "preview": "Prévisualiser",
+    "review": "Examiner",
+    "empty": {
+      "title": "Aucun workflow en cours",
+      "message": "Les workflows que vous avez lancés, et ceux qui attendent votre validation, s'affichent ici."
+    },
+    "error": "Impossible de charger les workflows",
+    "actionError": "La validation n'a pas pu être effectuée",
+    "itemsPerPage": "Workflows par page",
+    "of": "sur"
   }
 }

@@ -1,6 +1,7 @@
 import {registry} from '@jahia/ui-extender';
 import {Task} from '@jahia/moonstone';
 import {TasksDashboardApp} from './TasksDashboardApp';
+import {WorkflowsScreen} from './WorkflowsScreen';
 import {ClosedTaskNotifications} from './notifications/ClosedTaskNotifications';
 import {AssignedTaskNotifications} from './notifications/AssignedTaskNotifications';
 
@@ -58,6 +59,17 @@ export default function initTasksAdminRoute() {
                 label: 'tasks:jnt_task.myTasks',
                 isSelectable: true,
                 render: () => <TasksDashboardApp/>
+            });
+
+            // Replaces the GWT workflow dashboard behind jContent's Workflows entry. The key, path and
+            // permission are jahia-user-entries' registration (jahiaApp-init:5), which this replaces;
+            // its nav item and badge stay as they are and still lead to this path.
+            registry.addOrReplace('route', 'workflow', {
+                targets: ['main'],
+                path: '/workflow',
+                defaultPath: '/workflow',
+                requiredPermission: 'workflow-dashboard-access',
+                render: () => <WorkflowsScreen/>
             });
 
             // Tasks the viewer raised that somebody closed while they were elsewhere, shown

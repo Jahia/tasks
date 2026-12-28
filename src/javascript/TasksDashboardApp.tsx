@@ -22,7 +22,7 @@ type ShellI18n = {
     loadNamespaces: (namespace: string) => Promise<unknown>;
     t: (key: string) => string;
 };
-const shellI18n = (): ShellI18n | undefined =>
+export const shellI18n = (): ShellI18n | undefined =>
     (globalThis as unknown as {jahia?: {i18n?: ShellI18n}}).jahia?.i18n;
 
 /**
@@ -60,7 +60,7 @@ type ShellStore = {
  * export it (before 3.8.0) or the remote cannot be loaded. Its selection lives in the shell's redux
  * store, which jContent itself reaches through window.jahia.reduxStore.
  */
-async function loadTaskPreview(): Promise<TaskPreview | null> {
+export async function loadTaskPreview(): Promise<TaskPreview | null> {
     try {
         const jcontent = await import('@jahia/jcontent');
         const store = (globalThis as unknown as {jahia?: {reduxStore?: ShellStore}}).jahia?.reduxStore;

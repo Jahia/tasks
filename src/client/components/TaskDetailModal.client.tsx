@@ -302,6 +302,8 @@ type TaskDetailModalProps = {
     canReviewAll: boolean;
     isBusy: boolean;
     graphqlEndpoint: string;
+    /** Offer Accept and Reject straight away; see TaskActions' prop of the same name. */
+    directReview?: boolean;
     onAction: (mutation: string, variables: Record<string, unknown>) => void;
     onClose: () => void;
 };
@@ -312,7 +314,7 @@ type TaskDetailModalProps = {
  * Shared by the board card and the list row, which show only a summary of the items. A publication
  * request's full list is fetched when the modal opens (the card holds only its first items).
  */
-export default function TaskDetailModal({task, currentUserKey, canReviewAll, isBusy, graphqlEndpoint, onAction, onClose}: Readonly<TaskDetailModalProps>) {
+export default function TaskDetailModal({task, currentUserKey, canReviewAll, isBusy, graphqlEndpoint, directReview = false, onAction, onClose}: Readonly<TaskDetailModalProps>) {
     const hasRequest = task.requestItemCount !== null && task.requestItemCount !== undefined;
     const isClosed = task.state === CLOSED_STATE;
     const [items, setItems] = useState<TaskTarget[] | null>(hasRequest ? null : task.targets);
@@ -521,7 +523,7 @@ export default function TaskDetailModal({task, currentUserKey, canReviewAll, isB
                 <ModalFooter className="task-detail__footer">
                     {/* The decision needs a started task, as in the released module: say so rather
                         than leave the reviewer looking for Accept and Reject. */}
-                    {task.taskType === 'jnt:workflowTask' && task.state === 'active' && task.possibleOutcomes.length > 0 && (
+                    {!directReview && task.taskType === 'jnt:workflowTask' && task.state === 'active' && task.possibleOutcomes.length > 0 && (
                         <Typography variant="caption" weight="light" className="task-detail__hint" data-sel-role="task-decision-hint">
                             Start the task to accept or reject it.
                         </Typography>
@@ -533,6 +535,7 @@ export default function TaskDetailModal({task, currentUserKey, canReviewAll, isB
                         canReviewAll={canReviewAll}
                         isBusy={isBusy}
                         offerPreview={!hasRequest}
+                        directReview={directReview}
                         onAction={(mutation, variables) => {
                             onAction(mutation, variables);
                             onClose();

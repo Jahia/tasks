@@ -1,0 +1,8 @@
+query WorkflowDashboard($siteKey: String) {
+    workflowDashboard(siteKey: $siteKey) {
+        processId
+        targetPath
+        startedByMe
+        canReview
+    }
+}

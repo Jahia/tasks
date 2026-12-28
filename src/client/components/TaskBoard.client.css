@@ -716,3 +716,17 @@
     margin-top: 0;
 }
 
+/* The Workflows screen (WorkflowsScreen.tsx): the site filter above the table. */
+.workflows-screen {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-medium);
+    padding: var(--spacing-medium);
+}
+
+.workflows-screen__layout {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: auto;
+}

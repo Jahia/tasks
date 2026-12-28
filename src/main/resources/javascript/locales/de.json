@@ -1,5 +1,26 @@
 {
   "jnt_task": {
     "myTasks": "Meine Aufgaben"
+  },
+  "workflows": {
+    "title": "Workflows",
+    "allSites": "Alle Sites",
+    "columns": {
+      "workflow": "Workflow",
+      "path": "Startknoten",
+      "startedOn": "Gestartet am",
+      "startedBy": "Von",
+      "actions": "Aktionen"
+    },
+    "preview": "Vorschau",
+    "review": "Prüfen",
+    "empty": {
+      "title": "Keine laufenden Workflows",
+      "message": "Hier erscheinen die Workflows, die Sie gestartet haben, und die, die auf Ihre Prüfung warten."
+    },
+    "error": "Die Workflows konnten nicht geladen werden",
+    "actionError": "Die Prüfung konnte nicht abgeschlossen werden",
+    "itemsPerPage": "Workflows pro Seite",
+    "of": "von"
   }
 }
