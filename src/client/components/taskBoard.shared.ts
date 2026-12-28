@@ -319,6 +319,77 @@ export const COMPLETE_TASK_MUTATION = /* GraphQL */ `
     }
 `;
 
+/** Assigns, starts and completes a task in one call: the Workflows screen's one-click review. */
+export const REVIEW_TASK_MUTATION = /* GraphQL */ `
+    mutation ReviewTask($id: String!, $outcome: String!, $comment: String) {
+        reviewTask(id: $id, outcome: $outcome, comment: $comment) {
+            id
+        }
+    }
+`;
+
+/** The Workflows screen: running workflows the viewer can review or started, and the sites to filter on. */
+export const WORKFLOW_DASHBOARD_QUERY = /* GraphQL */ `
+    query WorkflowDashboard($siteKey: String, $language: String) {
+        workflowDashboard(siteKey: $siteKey, language: $language) {
+            processId
+            workflowName
+            title
+            targetPath
+            siteKey
+            startedAt
+            startedBy
+            startedByMe
+            canReview
+            previewUrl
+            task {
+                ${TASK_CARD_FIELDS}
+            }
+        }
+        taskBoardCurrentUserKey
+        taskBoardCanReviewAll
+    }
+`;
+
+export type WorkflowDashboardRow = {
+    processId: string;
+    workflowName: string | null;
+    title: string | null;
+    targetPath: string;
+    siteKey: string | null;
+    startedAt: string | null;
+    startedBy: string | null;
+    startedByMe: boolean;
+    canReview: boolean;
+    previewUrl: string | null;
+    task: TaskBoardNode | null;
+};
+
+export type WorkflowDashboardQueryResult = {
+    workflowDashboard: WorkflowDashboardRow[];
+    taskBoardCurrentUserKey: string;
+    taskBoardCanReviewAll: boolean;
+};
+
+export const WORKFLOW_SITES_QUERY = /* GraphQL */ `
+    query WorkflowSites {
+        jcr {
+            nodeByPath(path: "/sites") {
+                children(typesFilter: {types: ["jnt:virtualsite"]}) {
+                    nodes {
+                        name
+                        displayName
+                    }
+                }
+            }
+        }
+    }
+`;
+
+export type WorkflowSitesQueryResult = {
+    jcr: {nodeByPath: {children: {nodes: {name: string; displayName: string}[]}} | null};
+};
+
 /**
  * The rest of one task's publication request, for the card that has shown the first few.
  *

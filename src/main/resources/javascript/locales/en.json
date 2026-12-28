@@ -1,5 +1,26 @@
 {
   "jnt_task": {
     "myTasks": "My Tasks"
+  },
+  "workflows": {
+    "title": "Workflows",
+    "allSites": "All sites",
+    "columns": {
+      "workflow": "Workflow",
+      "path": "Start node",
+      "startedOn": "Started on",
+      "startedBy": "By",
+      "actions": "Actions"
+    },
+    "preview": "Preview",
+    "review": "Review",
+    "empty": {
+      "title": "No running workflows",
+      "message": "Workflows you started, and those waiting for your review, show here."
+    },
+    "error": "The workflows could not be loaded",
+    "actionError": "The review could not be completed",
+    "itemsPerPage": "Workflows per page",
+    "of": "of"
   }
 }
